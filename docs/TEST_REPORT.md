@@ -47,6 +47,9 @@ Current all-case high-concern confusion:20TP/0FP/4FN/48TN; precision1.000, recal
 - Added live-provider acceptance script with no-call default. Executed configuration-only mode: configured=false/live_requests=NOT_RUN. No provider requests or costs incurred; --allow-live reserved for explicit owner invocation/permission.
 - Source manifest expanded to96reviewed files; archive regenerated with fail-closed scan.
 
+## Continuation round2 evidence
+Four no-network test-double regressions verify live smoke authorization and honest fallback failure (not live inference proof). Backend now84passed/1deprecation warning;ruff clean. No runtime app change. Source package97reviewed files after test addition, fail-closed secret scan repeated.
+
 ## Pending external / final checks
 - Completed: final78backend+9release regressions, hardened container runtime, network-disabled actual CPU OCR and24production browser tests.
 - Completed local source packaging:94explicitly reviewed files, fail-closed gitleaks scan of exact staged bytes0findings, ZIP integrity verified. Owner external-sharing review still required. Archive regenerated after final documentation updates.

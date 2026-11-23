@@ -30,6 +30,7 @@
   "backend/tests/test_domain.py",
   "backend/tests/test_image_security.py",
   "backend/tests/test_limits.py",
+  "backend/tests/test_live_preflight.py",
   "backend/tests/test_openapi.py",
   "backend/tests/test_qr_provider.py",
   "backend/uv.lock",
