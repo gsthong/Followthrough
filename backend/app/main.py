@@ -275,7 +275,37 @@ async def feedback(body: FeedbackInput):
     return {"accepted": True, "stored": False}
 
 
-@app.post("/api/v1/ocr/extract")
+@app.post(
+    "/api/v1/ocr/extract",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["files", "consent_to_process"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "files": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 5,
+                                "items": {"type": "string", "format": "binary"},
+                                "description": "1–5 ảnh PNG/JPEG/WebP, tối đa 5MiB và 12MP mỗi ảnh.",
+                            },
+                            "consent_to_process": {
+                                "type": "string",
+                                "enum": ["true"],
+                                "description": "Đồng ý xử lý ảnh cục bộ; phải gửi chuỗi true.",
+                            },
+                        },
+                    }
+                }
+            },
+        }
+    },
+)
 async def ocr(request: Request):
     from app.services.images import extract_ocr
 
@@ -288,7 +318,30 @@ async def ocr(request: Request):
         return await extract_ocr(files)
 
 
-@app.post("/api/v1/qr/decode")
+@app.post(
+    "/api/v1/qr/decode",
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["file"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "file": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": "Một ảnh QR PNG/JPEG/WebP, tối đa 5MiB và 12MP; chỉ giải mã, không mở URL.",
+                            }
+                        },
+                    }
+                }
+            },
+        }
+    },
+)
 async def qr(request: Request):
     from app.services.images import decode_qr
 

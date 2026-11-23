@@ -6,7 +6,7 @@ Vietnamese-first, evidence-grounded conversation review before a sensitive actio
 
 ## Current truth
 
-The local frontend/backend MVP is implemented: production build/typecheck and 24 browser tests have passed; lead regression passed78 backend tests and9 release-guard tests after isolated upload-worker hardening. See `docs/PROJECT_STATE.md` and `docs/TEST_REPORT.md` for **observed** commands and final gate status. No public deployment or successful live LLM call is claimed. Without configured provider credentials the application explicitly reports **RULE_ONLY_FALLBACK**, not completed AI analysis. Draft submission PDFs carry that limitation.
+The local frontend/backend MVP is implemented: production build/typecheck and 24 browser tests have passed; lead regression passed80 backend tests and9 release-guard tests after isolated upload-worker hardening. See `docs/PROJECT_STATE.md` and `docs/TEST_REPORT.md` for **observed** commands and final gate status. No public deployment or successful live LLM call is claimed. Without configured provider credentials the application explicitly reports **RULE_ONLY_FALLBACK**, not completed AI analysis. Draft submission PDFs carry that limitation.
 
 ## Stack
 

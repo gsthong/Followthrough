@@ -41,6 +41,12 @@ Current all-case high-concern confusion:20TP/0FP/4FN/48TN; precision1.000, recal
 - Independent backend review: synchronous native image processing, default multipart disk spooling/part counts and base Starlette errors require hardening; resolved with isolated CPU/memory/wall-deadline workers, kill/reap cleanup, bounded in-memory parsing and safe Starlette base exceptions. Final78tests include timeout/output/cancel cleanup, metadata stripping,2MiB multipart not rolled to disk, framework errors and genuine QR decode;24production browser tests pass.
 - Initial backend Docker runtime PermissionError despite green build: fixed COPY ownership to UID10001; rebuilt nonroot runtime, CPU OCR, proxy smoke and production browser suite pass. Build and runtime evidence remain distinguished.
 
+## Continuation round1 evidence
+- Added multipart OpenAPI docs without relaxing manual parser limits. Two new unit regressions pass: total80backend tests/1dependency deprecation warning,ruff clean.
+- Rebuilt backend6c485383b815, recreated healthy. Actual runtime OpenAPI now exposes OCR required files+consent and QR required file; production proxy smoke again passes.
+- Added live-provider acceptance script with no-call default. Executed configuration-only mode: configured=false/live_requests=NOT_RUN. No provider requests or costs incurred; --allow-live reserved for explicit owner invocation/permission.
+- Source manifest expanded to96reviewed files; archive regenerated with fail-closed scan.
+
 ## Pending external / final checks
 - Completed: final78backend+9release regressions, hardened container runtime, network-disabled actual CPU OCR and24production browser tests.
 - Completed local source packaging:94explicitly reviewed files, fail-closed gitleaks scan of exact staged bytes0findings, ZIP integrity verified. Owner external-sharing review still required. Archive regenerated after final documentation updates.

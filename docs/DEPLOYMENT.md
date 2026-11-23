@@ -37,7 +37,7 @@ Set LLM_BASE_URL to the owner's real OpenAI-compatible `/v1` API base, LLM_API_K
 Before publication:
 1. Review provider's privacy/retention/training policy; update user-facing disclosure and provider label accurately.
 2. Use a quota-limited server-side key, configured timeout/concurrency/rate caps, and actual model supporting constrained JSON or schema mode.
-3. Run real local analysis against high, benign and ambiguous examples. Confirm LIVE_AI means a successful validated extraction, not just configuration present.
+3. Run `cd backend && uv run python ../scripts/check_live_ai.py` for configuration-only preflight (no model request). After account owner explicitly permits sending synthetic fixtures and any provider charges, run `uv run python ../scripts/check_live_ai.py --allow-live`. It checks three actual model calls, LIVE_AI status, source quotes and expected high/benign/ambiguous bands; exits nonzero for fallback or failed expectations. Never infer successful inference from configuration alone.
 4. Run model-failure/timeout tests and inspect safe errors/no secrets in logs.
 5. Record model, date, actual latency/usage and limitations separately from deterministic fake-provider tests.
 
