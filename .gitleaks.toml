@@ -1,0 +1,9 @@
+title = "BEFORE source and release scan"
+[extend]
+useDefault = true
+
+# Generated framework build-only signing/encryption keys are not source secrets.
+# Exclude build/dependency environments exactly as archive packaging does.
+[allowlist]
+description = "Dependency, build and isolated release-tool directories"
+paths = ['''(^|/)(node_modules|\.next|\.venv|\.venv-tools|\.git|__pycache__|\.pytest_cache|\.ruff_cache|artifacts)(/|$)''']

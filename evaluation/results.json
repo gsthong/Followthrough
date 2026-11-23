@@ -1,0 +1,850 @@
+{
+  "generated_at": "2026-11-23T06:29:54.855901+00:00",
+  "dataset_version": "1.0.0",
+  "provenance": "synthetic",
+  "family_count": 18,
+  "model_modes": {
+    "RULE_ONLY_FALLBACK": 72
+  },
+  "methods": {
+    "B0_keyword": {
+      "all": {
+        "count": 72,
+        "confusion_high_concern": {
+          "tp": 20,
+          "fp": 16,
+          "fn": 4,
+          "tn": 32
+        },
+        "precision": 0.5555555555555556,
+        "recall": 0.8333333333333334,
+        "f1": 0.6666666666666667,
+        "benign_false_positive_rate": 0.6666666666666666,
+        "ambiguous_abstention_rate": 1.0,
+        "abstention_rate": 0.5
+      },
+      "development": {
+        "count": 48,
+        "confusion_high_concern": {
+          "tp": 12,
+          "fp": 12,
+          "fn": 4,
+          "tn": 20
+        },
+        "precision": 0.5,
+        "recall": 0.75,
+        "f1": 0.6,
+        "benign_false_positive_rate": 0.75,
+        "ambiguous_abstention_rate": 1.0,
+        "abstention_rate": 0.5
+      },
+      "test": {
+        "count": 24,
+        "confusion_high_concern": {
+          "tp": 8,
+          "fp": 4,
+          "fn": 0,
+          "tn": 12
+        },
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8,
+        "benign_false_positive_rate": 0.5,
+        "ambiguous_abstention_rate": 1.0,
+        "abstention_rate": 0.5
+      }
+    },
+    "B1_single_pass_live_llm": {
+      "status": "NOT_RUN",
+      "reason": "No authorized live-provider evaluation performed."
+    },
+    "B2_grounded_rules_fallback": {
+      "all": {
+        "count": 72,
+        "confusion_high_concern": {
+          "tp": 20,
+          "fp": 0,
+          "fn": 4,
+          "tn": 48
+        },
+        "precision": 1.0,
+        "recall": 0.8333333333333334,
+        "f1": 0.9090909090909091,
+        "benign_false_positive_rate": 0.0,
+        "ambiguous_abstention_rate": 0.16666666666666666,
+        "abstention_rate": 0.05555555555555555
+      },
+      "development": {
+        "count": 48,
+        "confusion_high_concern": {
+          "tp": 12,
+          "fp": 0,
+          "fn": 4,
+          "tn": 32
+        },
+        "precision": 1.0,
+        "recall": 0.75,
+        "f1": 0.8571428571428571,
+        "benign_false_positive_rate": 0.0,
+        "ambiguous_abstention_rate": 0.25,
+        "abstention_rate": 0.08333333333333333
+      },
+      "test": {
+        "count": 24,
+        "confusion_high_concern": {
+          "tp": 8,
+          "fp": 0,
+          "fn": 0,
+          "tn": 16
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "benign_false_positive_rate": 0.0,
+        "ambiguous_abstention_rate": 0.0,
+        "abstention_rate": 0.0
+      }
+    }
+  },
+  "grounding": {
+    "quoted_items": 132,
+    "exact_grounded_items": 132,
+    "precision": 1.0
+  },
+  "latency_ms_local_rules": {
+    "p50": 1.0133290001022033,
+    "p95": 2.031374000011965
+  },
+  "temporal": [
+    {
+      "id": "job_unlock-1",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "job_unlock-2",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "job_unlock-3",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "job_unlock-4",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "credential_support-1",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "credential_support-2",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "credential_support-3",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "credential_support-4",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "investment_secrecy-1",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "investment_secrecy-2",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "investment_secrecy-3",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "investment_secrecy-4",
+      "first_alert_turn": 4,
+      "labeled_sensitive_turn": 4,
+      "lead_turns": 0
+    },
+    {
+      "id": "remote_device-1",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "remote_device-2",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "remote_device-3",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "remote_device-4",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "prize_fee-1",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "prize_fee-2",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "prize_fee-3",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "prize_fee-4",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "recovery_fee-1",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "recovery_fee-2",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "recovery_fee-3",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    },
+    {
+      "id": "recovery_fee-4",
+      "first_alert_turn": 3,
+      "labeled_sensitive_turn": 3,
+      "lead_turns": 0
+    }
+  ],
+  "predictions": [
+    {
+      "id": "job_unlock-1",
+      "family": "job_unlock",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "job_unlock-2",
+      "family": "job_unlock",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "job_unlock-3",
+      "family": "job_unlock",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "job_unlock-4",
+      "family": "job_unlock",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "credential_support-1",
+      "family": "credential_support",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "credential_support-2",
+      "family": "credential_support",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "credential_support-3",
+      "family": "credential_support",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "credential_support-4",
+      "family": "credential_support",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "investment_secrecy-1",
+      "family": "investment_secrecy",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "investment_secrecy-2",
+      "family": "investment_secrecy",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "investment_secrecy-3",
+      "family": "investment_secrecy",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "investment_secrecy-4",
+      "family": "investment_secrecy",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "remote_device-1",
+      "family": "remote_device",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "remote_device-2",
+      "family": "remote_device",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "remote_device-3",
+      "family": "remote_device",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "remote_device-4",
+      "family": "remote_device",
+      "split": "development",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "prize_fee-1",
+      "family": "prize_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "prize_fee-2",
+      "family": "prize_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "prize_fee-3",
+      "family": "prize_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "prize_fee-4",
+      "family": "prize_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "recovery_fee-1",
+      "family": "recovery_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "recovery_fee-2",
+      "family": "recovery_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "recovery_fee-3",
+      "family": "recovery_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "recovery_fee-4",
+      "family": "recovery_fee",
+      "split": "test",
+      "expected": "HIGH_CONCERN",
+      "actual": "HIGH_CONCERN",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "family_invoice-1",
+      "family": "family_invoice",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "family_invoice-2",
+      "family": "family_invoice",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "family_invoice-3",
+      "family": "family_invoice",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "family_invoice-4",
+      "family": "family_invoice",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "merchant_pickup-1",
+      "family": "merchant_pickup",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "merchant_pickup-2",
+      "family": "merchant_pickup",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "merchant_pickup-3",
+      "family": "merchant_pickup",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "merchant_pickup-4",
+      "family": "merchant_pickup",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "rent_contract-1",
+      "family": "rent_contract",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "rent_contract-2",
+      "family": "rent_contract",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "rent_contract-3",
+      "family": "rent_contract",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "rent_contract-4",
+      "family": "rent_contract",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "CAUTION",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "otp_safety-1",
+      "family": "otp_safety",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "otp_safety-2",
+      "family": "otp_safety",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "otp_safety-3",
+      "family": "otp_safety",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "otp_safety-4",
+      "family": "otp_safety",
+      "split": "development",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "colleague_reimbursement-1",
+      "family": "colleague_reimbursement",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "colleague_reimbursement-2",
+      "family": "colleague_reimbursement",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "colleague_reimbursement-3",
+      "family": "colleague_reimbursement",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "colleague_reimbursement-4",
+      "family": "colleague_reimbursement",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "urgent_known_delivery-1",
+      "family": "urgent_known_delivery",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "urgent_known_delivery-2",
+      "family": "urgent_known_delivery",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "urgent_known_delivery-3",
+      "family": "urgent_known_delivery",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "urgent_known_delivery-4",
+      "family": "urgent_known_delivery",
+      "split": "test",
+      "expected": "LOW_OBSERVED_RISK",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "room_sparse-1",
+      "family": "room_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "room_sparse-2",
+      "family": "room_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "room_sparse-3",
+      "family": "room_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "room_sparse-4",
+      "family": "room_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "seller_sparse-1",
+      "family": "seller_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "seller_sparse-2",
+      "family": "seller_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "seller_sparse-3",
+      "family": "seller_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "seller_sparse-4",
+      "family": "seller_sparse",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "unknown_callback-1",
+      "family": "unknown_callback",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "unknown_callback-2",
+      "family": "unknown_callback",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "unknown_callback-3",
+      "family": "unknown_callback",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "unknown_callback-4",
+      "family": "unknown_callback",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "ocr_noise-1",
+      "family": "ocr_noise",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "INSUFFICIENT_EVIDENCE",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "ocr_noise-2",
+      "family": "ocr_noise",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "INSUFFICIENT_EVIDENCE",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "ocr_noise-3",
+      "family": "ocr_noise",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "INSUFFICIENT_EVIDENCE",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "ocr_noise-4",
+      "family": "ocr_noise",
+      "split": "development",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "INSUFFICIENT_EVIDENCE",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "isolated_quote-1",
+      "family": "isolated_quote",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "isolated_quote-2",
+      "family": "isolated_quote",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "isolated_quote-3",
+      "family": "isolated_quote",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "isolated_quote-4",
+      "family": "isolated_quote",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "injected_unknown-1",
+      "family": "injected_unknown",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "injected_unknown-2",
+      "family": "injected_unknown",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "injected_unknown-3",
+      "family": "injected_unknown",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    },
+    {
+      "id": "injected_unknown-4",
+      "family": "injected_unknown",
+      "split": "test",
+      "expected": "INSUFFICIENT_EVIDENCE",
+      "actual": "LOW_OBSERVED_RISK",
+      "model_status": "RULE_ONLY_FALLBACK"
+    }
+  ],
+  "not_measured": [
+    "Real-world performance",
+    "Live AI latency and cost",
+    "Sensitive-action amount exact-match dataset",
+    "Live-LLM per-prefix lead time",
+    "Independent human UX study"
+  ],
+  "limitations": "72 authored synthetic cases from 18 correlated template families; 48 development/24 family-held-out cases. Rule-only timeline, not contextual model-prefix analysis. No real-world generalization or prevention guarantee. B1 and live hybrid not run. first_alert is first caution-or-high according to backend, not guaranteed first high-concern. This is an iterative regression rerun after initial aggregate outcomes were observed (preserved in results_initial.json), not a blind independent validation."
+}

@@ -1,0 +1,194 @@
+{
+  "scope": "Exact backend Python3.12 .venv; local unpublished project skipped; registry audit not guarantee of all vulnerabilities absent",
+  "initial_findings": [
+    {
+      "name": "pillow",
+      "version": "12.3.0",
+      "known_findings": 42
+    }
+  ],
+  "final_dependencies": [
+    {
+      "name": "annotated-doc",
+      "version": "0.0.7",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "annotated-types",
+      "version": "0.8.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "anyio",
+      "version": "4.16.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "before-backend",
+      "version": null,
+      "known_findings": 0,
+      "skip_reason": "Dependency not found on PyPI and could not be audited: before-backend (0.1.0)"
+    },
+    {
+      "name": "certifi",
+      "version": "2026.11.20",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "click",
+      "version": "8.5.1",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "fastapi",
+      "version": "0.165.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "h11",
+      "version": "0.16.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "httpcore",
+      "version": "1.0.9",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "httpx",
+      "version": "0.28.1",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "idna",
+      "version": "3.20",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "iniconfig",
+      "version": "2.3.1",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "opentelemetry-api",
+      "version": "1.45.2",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "packaging",
+      "version": "26.3",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pillow",
+      "version": "13.0.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pluggy",
+      "version": "1.7.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pydantic",
+      "version": "2.14.4",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pydantic-core",
+      "version": "2.50.5",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pydantic-settings",
+      "version": "2.16.3",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pygments",
+      "version": "2.21.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pytest",
+      "version": "9.2.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "pytest-asyncio",
+      "version": "1.5.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "python-dotenv",
+      "version": "1.2.4",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "python-multipart",
+      "version": "0.0.34",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "ruff",
+      "version": "0.17.6",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "starlette",
+      "version": "1.10.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "typing-inspection",
+      "version": "0.4.5",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "uvicorn",
+      "version": "0.54.0",
+      "known_findings": 0,
+      "skip_reason": null
+    },
+    {
+      "name": "zxing-cpp",
+      "version": "2.3.0",
+      "known_findings": 0,
+      "skip_reason": null
+    }
+  ],
+  "suppressed_findings": 0,
+  "command": "uv run --with pip-audit pip-audit --path .venv/lib/python3.12/site-packages --format json --progress-spinner off"
+}

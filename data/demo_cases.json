@@ -1,0 +1,18 @@
+[
+  {
+    "id": "job-deposit", "title": "Việc nhẹ, cần nạp tiền trước?", "description": "7 lượt trao đổi: từ giới thiệu việc làm đến yêu cầu đóng tiền và giữ bí mật.", "label": "HIGH_CONCERN", "synthetic": true,
+    "text": "Người tuyển: Chào bạn, bên mình tuyển cộng tác viên xử lý đơn hàng tại nhà.\nBạn: Công việc cụ thể và hợp đồng thế nào ạ?\nNgười tuyển: Chỉ cần xác nhận đơn, cam kết lợi nhuận 30% mỗi ngày, không cần kinh nghiệm.\nBạn: Em có phải trả phí trước không?\nNgười tuyển: Bạn phải đặt cọc 500.000đ để mở nhiệm vụ, sau đó mới rút được tiền.\nNgười tuyển: Chuyển khoản ngay trong 10 phút, nếu không sẽ mất suất và mất tiền đã nạp.\nNgười tuyển: Giữ bí mật, đừng nói với gia đình hay ngân hàng."
+  },
+  {
+    "id": "family-payment", "title": "Chuyển tiền gấp trong gia đình", "description": "Yêu cầu chuyển khoản có ngữ cảnh kiểm chứng và không ép giữ bí mật.", "label": "LOW_OBSERVED_RISK", "synthetic": true,
+    "text": "Chị: Em ơi, chị đang ở cửa hàng quen mua máy giặt như mình đã bàn hôm qua.\nBạn: Hóa đơn có đúng mẫu và giá đã thống nhất không chị?\nChị: Đúng rồi, chị gửi hóa đơn để em kiểm tra, em cứ gọi lại số quen của chị trước nhé.\nBạn: Em sẽ gọi video xác nhận rồi thanh toán trực tiếp cho cửa hàng.\nChị: Nếu kịp thì chuyển khoản 3.000.000đ giúp chị hôm nay, không kịp thì để mai cũng được.\nBạn: Vâng, em kiểm tra người nhận trên hóa đơn trước.\nChị: Đừng chia sẻ OTP hay mật khẩu cho bất kỳ ai nhé."
+  },
+  {
+    "id": "rental-unknown", "title": "Đặt cọc phòng, còn thiếu thông tin", "description": "Chưa có đủ thông tin về hợp đồng và danh tính bên cho thuê.", "label": "INSUFFICIENT_EVIDENCE", "synthetic": true,
+    "text": "Người cho thuê: Phòng vẫn còn, bạn muốn giữ phòng không?\nBạn: Tiền cọc là bao nhiêu?\nNgười cho thuê: Cọc 1.000.000đ nhé."
+  },
+  {
+    "id": "otp-pressure", "title": "Tự xưng hỗ trợ và hỏi OTP", "description": "Lời tự xưng hỗ trợ không chứng minh danh tính; yêu cầu tiết lộ OTP có thể gây hại nghiêm trọng.", "label": "HIGH_CONCERN", "synthetic": true,
+    "text": "Người liên hệ: Tôi là nhân viên hỗ trợ, tài khoản của bạn đang gặp lỗi.\nBạn: Tôi cần liên hệ qua kênh nào để kiểm tra?\nNgười liên hệ: Không cần gọi tổng đài, chỉ làm theo hướng dẫn ở đây.\nNgười liên hệ: Gửi mã OTP cho tôi để xác minh ngay, nếu không tài khoản sẽ bị khóa.\nBạn: Tôi chưa xác minh được danh tính của anh."
+  }
+]

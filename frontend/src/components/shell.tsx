@@ -1,0 +1,9 @@
+'use client';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useApp } from './app-state';
+export function Shell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname(); const router = useRouter(); const { reset } = useApp(); const [cleared, setCleared] = useState(false);
+  return <><a className="skip-link" href="#main">Đi đến nội dung chính</a><header className="header"><div className="nav-container"><Link href="/" className="wordmark" aria-label="BEFORE — trang chủ"><span className="brand-icon">b<span>·</span></span>BEFORE<span className="brand-period">.</span></Link><nav aria-label="Điều hướng chính"><Link href="/analyze" aria-current={pathname === '/analyze' ? 'page' : undefined}>Kiểm tra hội thoại</Link><Link href="/demo" aria-current={pathname === '/demo' ? 'page' : undefined}>Thử tình huống mẫu</Link><Link href="/about" aria-current={pathname === '/about' ? 'page' : undefined}>Về BEFORE</Link></nav><button className="reset-button" onClick={() => { reset(); setCleared(true); router.push('/analyze'); }}>↺ <span>Xóa phiên</span></button></div></header>{cleared && <div className="reset-toast" role="status">Đã xóa nội dung, ảnh và kết quả khỏi phiên trên trình duyệt. <button onClick={() => setCleared(false)} aria-label="Đóng thông báo">×</button></div>}<main id="main">{children}</main><footer><div className="footer-inner"><div><Link href="/" className="wordmark">BEFORE<span className="brand-period">.</span></Link><p>Một nhịp dừng. Một quyết định sáng suốt hơn.</p></div><div className="footer-links"><Link href="/privacy">Quyền riêng tư</Link><Link href="/about">Giới hạn & phương pháp</Link><span>Không chuyển tiền · Không xác minh danh tính</span></div></div><p className="independent">Dự án độc lập, không liên kết chính thức với MoMo, ngân hàng hay cơ quan chức năng.</p></footer></>;
+}

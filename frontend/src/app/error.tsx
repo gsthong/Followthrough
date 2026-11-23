@@ -1,0 +1,2 @@
+'use client';
+export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) { return <div className="container empty-state"><span className="empty-icon">!</span><h1>Giao diện gặp một gián đoạn.</h1><p>Không thể hiển thị phần này. Bạn có thể thử lại; không cần gửi thêm thông tin riêng tư.</p><button className="button primary" onClick={reset}>Thử hiển thị lại →</button></div>; }
