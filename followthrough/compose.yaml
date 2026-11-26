@@ -1,0 +1,97 @@
+name: followthrough
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: followthrough
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev}
+      POSTGRES_DB: followthrough
+    ports:
+      - "127.0.0.1:5544:5432"
+    volumes:
+      - followthrough_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U followthrough -d followthrough"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: ..
+      dockerfile: followthrough/apps/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    command: ["/bin/sh", "-c", "/app/followthrough/apps/api/.venv/bin/python -m app.migrate && exec /app/followthrough/apps/api/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8100 --no-access-log --no-proxy-headers"]
+    ports:
+      - "127.0.0.1:8100:8100"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+  worker:
+    image: followthrough-api:latest
+    build:
+      context: ..
+      dockerfile: followthrough/apps/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    healthcheck:
+      disable: true
+    command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+  sink:
+    image: followthrough-api:latest
+    build:
+      context: ..
+      dockerfile: followthrough/apps/api/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    healthcheck:
+      disable: true
+    command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.outbox_worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    environment:
+      BACKEND_URL: http://api:8100
+      APP_BASE_URL: http://127.0.0.1:3100
+      HOSTNAME: 0.0.0.0
+      PORT: "3100"
+    ports:
+      - "127.0.0.1:3100:3100"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+volumes:
+  followthrough_db:

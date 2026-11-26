@@ -1,0 +1,45 @@
+# Observed FOLLOWTHROUGH web verification
+
+Date: 2026-11-26, Asia/Ho_Chi_Minh. Scope only `followthrough/apps/web`. Real local backend port8100, real Postgres and worker started/owned by lead. Frontend production port3100; no legacy3000/8000 modification. No public deployment or real external provider calls made by frontend task.
+
+## Commands observed
+
+- `npm install --no-audit --no-fund`: exit0, 31 packages installed.
+- `npm run typecheck`: exit0, including after final browser suite.
+- `NEXT_TELEMETRY_DISABLED=1 npm run build`: exit0, Next16.4.6, all11 outputs (9 product surfaces including capture, localized404, authenticated API proxy).
+- `npm audit`: **found0 vulnerabilities**.
+- First manual browser test exposed a transient optional-route404 while backend thin slice was not yet complete. Temporary404 fallback was removed once full backend routes existed; final UI does not silently substitute empty data for API failure.
+- Manual real-browser follow-up: **2/2 passed** desktop/mobile,10.5s.
+- Initial broader8test run: **6passed2failed**, failures were real demo-session quota429 after >10 sessions/min across parallel team smoke attempts. App showed actual controlled limit error. Backend added configurable local test quota while production default10 remains; no fake success response.
+- Final `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e && npm run typecheck`: **10/10 passed**, exit0. One worker,5tests desktop1440×1000 and5tests mobile360×800. Local demo quota60 supplied by lead for repeatable test workload.
+
+## Actual final coverage
+
+Every browser request used actual Next proxy, FastAPI, real Postgres and durable worker. No Playwright route-fulfill mocks were used. AI operations intentionally use backend's exact published DEMO_FIXTURE scenarios; this verifies transport/state/domain behavior, **not live model quality**, Slack/Trello sync or ASR.
+
+1. Isolated demo session: token omitted from JSON, HttpOnly/SameSiteLax cookie, no token in document.cookie; Secure cookie works on Chromium127.0.0.1. Manual create/complete/undo retains canonical ID and audit history. No private localStorage/sessionStorage writes.
+2. All5 lifecycle steps under observe policy: create, date patch28→29November, LINK_EVIDENCE, blocked patch, reviewed complete. Same canonical task UUID, exactly one matching task, ≥5 evidence/history entries. Undo returns completed task to blocked without deleting history.
+3. Custom arbitrary text without configured AI returns honest failure. Consent needed before send. Editing a fixture removes fixture-mode indicator and switches to custom processing, never substitutes fixture outputs.
+4. Ambiguous proposal rejected through UI. Real stale expected version yields409. Second isolated browser workspace cannot retrieve first workspace task (404).
+5. All9product routes render without horizontal overflow at360px; honest disconnected integration/model states; foreignOrigin mutation rejected403; mobile navigation works and keyboard focus visible.
+
+## Persisted delivery
+
+- Runtime server-only `BACKEND_URL` proxy, exact-origin unsafe-method checks, bounded128KiB request bodies, no-store responses, no browser-supplied Authorization forwarded.
+- Productivity UI visually distinct from legacy BEFORE; canonical board/list/date view, task drawer source/diffs/history/undo, Inbox accept/edit/reject, capture text/transcript file review, bounded job polling and retry, honest status pages.
+- Manual edit PATCH includes only changed fields to avoid locking unrelated fields.
+- Standalone Dockerfile uses apps/web local build context, non-root node user, runtime port3100 and runtime backend URL. Lead owns actual image/container verification and integration.
+
+## Actual screenshots
+
+`artifacts/welcome-desktop.png`, `artifacts/today-desktop.png`, `artifacts/task-mobile.png` were captured from real production browser sessions and visually inspected. Artifacts/reports are excluded from Docker context. Mobile task screenshot is a viewport/full-page capture while drawer is open; drawer itself scrolls vertically, no horizontal overflow.
+
+## Boundaries
+
+No live AI credentials/inference, Slack install/event, Trello create/update, ASR or public hosting claim. Meeting UI supports selected transcript text only; no fake recorder or fetched transcript. Projects are current seeded scope; creation API not wired in this frontend. Accessibility checks cover keyboard focus, drawer keyboard trap/Escape, labels and mobile overflow, not full independent WCAG audit. Data persists server-side as documented; logout is not global data erasure. No root/legacy edits. Managed frontend process stopped and collected for lead Compose cutover; no unmanaged process started.
+
+## Targeted existing-session import follow-up (task7)
+
+Added `/api/session/import` and **Mở không gian riêng** for an already-issued workspace bearer, not an operator secret. Server validates GET `/v1/session`, accepts only bounded token format/body4KiB, exact Origin and15s timeout, then sets HttpOnly/Secure-production/SameSiteLax cookie. No token in returned JSON, browser persistence, URLs or logs. Password field clears immediately before awaiting response. Private sessions display authenticated-private labels, hide demo reset and controlled fixture panel; actual bootstrap remains backend operator action.
+
+Final `NEXT_TELEMETRY_DISABLED=1 npm run build && npm run test:e2e && npm run typecheck`: **12/12 passed**, exit0, including original10 regression checks plus2 desktop/mobile actual API session-import tests. Import tests obtain a valid synthetic session bearer only in test-process memory, verify invalid bearer401, valid200, token omitted, input cleared, HttpOnly/Secure and cross-origin403. No Playwright mocks. This verifies real session authentication transport, not a newly provisioned private operator workspace; lead owns separate actual-private bootstrap acceptance. Playwright-managed production server cleaned after run; no frontend service left running. Source frozen after results/docs, lead must rebuild latest Docker source.

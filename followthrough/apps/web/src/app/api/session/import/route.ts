@@ -1,0 +1,12 @@
+import { NextRequest, NextResponse } from 'next/server';
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const fail = (status:number,code:string,message:string) => NextResponse.json({error:{code,message,request_id:'session-import',retryable:status>=500}},{status,headers:{'Cache-Control':'no-store'}});
+export async function POST(request:NextRequest){
+  const expected=process.env.APP_BASE_URL?new URL(process.env.APP_BASE_URL).origin:request.nextUrl.origin;
+  const origin=request.headers.get('origin');if(origin&&origin!==expected)return fail(403,'ORIGIN_REJECTED','Yêu cầu không đến từ không gian hiện tại.');
+  const length=Number(request.headers.get('content-length')||'0');if(!Number.isFinite(length)||length>4096)return fail(413,'TOO_LARGE','Mã phiên vượt giới hạn cho phép.');
+  let token:string;
+  try{const reader=request.body?.getReader();if(!reader)return fail(400,'INVALID_TOKEN','Vui lòng nhập mã phiên hợp lệ.');let text='';let size=0;const decoder=new TextDecoder();while(true){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>4096){await reader.cancel();return fail(413,'TOO_LARGE','Mã phiên vượt giới hạn cho phép.');}text+=decoder.decode(part.value,{stream:true});}text+=decoder.decode();const body=JSON.parse(text);token=typeof body.token==='string'?body.token.trim():'';if(!/^[A-Za-z0-9_-]{32,512}$/.test(token))return fail(400,'INVALID_TOKEN','Mã phiên không đúng định dạng. Dùng mã phiên đã được chủ vận hành cấp.');}catch{return fail(400,'INVALID_TOKEN','Vui lòng nhập mã phiên hợp lệ.');}
+  try{const backend=(process.env.BACKEND_URL||'http://127.0.0.1:8100').replace(/\/$/,'');const upstream=await fetch(`${backend}/v1/session`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});if(!upstream.ok)return fail(upstream.status===401?401:502,'SESSION_REJECTED',upstream.status===401?'Mã phiên không hợp lệ hoặc đã hết hạn. Hãy xin mã mới từ chủ vận hành.':'Chưa xác minh được phiên với máy chủ. Vui lòng thử lại.');const session=await upstream.json();if(!session?.workspace?.id||!session?.person?.id)return fail(502,'INVALID_SESSION','Máy chủ chưa trả về phiên hợp lệ.');delete session.token;const response=NextResponse.json(session,{headers:{'Cache-Control':'no-store'}});response.cookies.set('ft_session',token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:86400});return response;}catch{return fail(502,'BACKEND_UNAVAILABLE','Chưa kết nối được máy chủ để xác minh phiên.');}
+}

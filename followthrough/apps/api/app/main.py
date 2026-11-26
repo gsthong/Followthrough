@@ -1,0 +1,547 @@
+"""Authenticated canonical hub. Production migrations run explicitly before startup."""
+
+import asyncio
+import logging
+import time
+from collections import defaultdict, deque
+from datetime import datetime
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from followthrough_connectors.slack import make_slack_router
+from sqlalchemy import select, text
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.auth import create_demo, current, session_payload
+from app.config import settings
+from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, Task, get_db
+from app.integration_bridge import SlackBridge
+from app.integration_bridge import router as slack_setup_router
+from app.operator_routes import router as operator_router
+from app.schemas import (
+    AcceptInput,
+    IngestInput,
+    MutationInput,
+    SettingsInput,
+    TaskCreate,
+    VersionInput,
+)
+from app.serialize import (
+    evidence_json,
+    job_json,
+    proposal_json,
+    task_detail,
+    task_json,
+    workspace_json,
+)
+from app.trello_routes import router as trello_setup_router
+from app.workflow import create_task, mutate, scoped, undo
+
+logging.getLogger("httpx").setLevel(logging.WARNING)
+app = FastAPI(title="FOLLOWTHROUGH", version="0.1.0")
+
+
+def safe_error(status, code, request_id):
+    messages = {
+        401: "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.",
+        403: "Bạn chưa cho phép thao tác này.",
+        404: "Không tìm thấy dữ liệu trong không gian hiện tại.",
+        409: "Dữ liệu đã thay đổi hoặc có xung đột. Hãy tải lại và kiểm tra.",
+        422: "Dữ liệu chưa hợp lệ. Hãy kiểm tra các trường nhập.",
+        429: "Đã đạt giới hạn yêu cầu. Hãy thử lại sau.",
+        503: "AI chưa được cấu hình hoặc dịch vụ chưa sẵn sàng. Bạn vẫn có thể tạo công việc thủ công.",
+    }
+    return JSONResponse(
+        {
+            "error": {
+                "code": code,
+                "message": messages.get(status, "Chưa thể xử lý yêu cầu. Hãy thử lại."),
+                "request_id": request_id,
+                "retryable": status in {429, 503, 504},
+            }
+        },
+        status_code=status,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+class Guard:
+    def __init__(self, app):
+        self.app = app
+        self.requests = defaultdict(deque)
+        self.active = 0
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        request_id = uuid4().hex
+        scope.setdefault("state", {})["request_id"] = request_id
+
+        started = False
+
+        async def safe_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                protected = {b"cache-control", b"x-request-id", b"x-content-type-options"}
+                message["headers"] = [
+                    (k, v) for k, v in message["headers"] if k.lower() not in protected
+                ] + [
+                    (b"cache-control", b"no-store"),
+                    (b"x-request-id", request_id.encode()),
+                    (b"x-content-type-options", b"nosniff"),
+                ]
+            await send(message)
+
+        key = (scope.get("client") or ("unknown",))[0]
+        stamp = time.monotonic()
+        if len(self.requests) > 2048:
+            self.requests = defaultdict(
+                deque, {k: v for k, v in self.requests.items() if v and stamp - v[-1] < 60}
+            )
+        history = self.requests[key]
+        while history and stamp - history[0] >= 60:
+            history.popleft()
+        if scope["method"] == "POST" and scope["path"] == "/v1/sessions/demo":
+            if len(history) >= settings.demo_sessions_per_minute:
+                return await safe_error(429, "RATE_LIMIT", request_id)(scope, receive, safe_send)
+            history.append(stamp)
+        if self.active >= 32:
+            return await safe_error(503, "BUSY", request_id)(scope, receive, safe_send)
+        self.active += 1
+        count = 0
+
+        async def bounded_receive():
+            nonlocal count
+            message = await receive()
+            count += len(message.get("body", b""))
+            if count > 128 * 1024:
+                raise HTTPException(413, "REQUEST_TOO_LARGE")
+            return message
+
+        try:
+            async with asyncio.timeout(40):
+                await self.app(scope, bounded_receive, safe_send)
+        except TimeoutError:
+            if not started:
+                await safe_error(504, "REQUEST_TIMEOUT", request_id)(scope, receive, safe_send)
+        finally:
+            self.active -= 1
+
+
+app.add_middleware(Guard)
+
+# Both surfaces use the same authenticated canonical domain and persistent queue.
+app.include_router(operator_router)
+app.include_router(slack_setup_router)
+app.include_router(trello_setup_router)
+app.include_router(make_slack_router(SlackBridge()))
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc):
+    return safe_error(
+        exc.status_code,
+        exc.detail if isinstance(exc.detail, str) and exc.detail.isupper() else "REQUEST_ERROR",
+        request.state.request_id,
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc):
+    return safe_error(422, "INVALID_INPUT", request.state.request_id)
+
+
+@app.exception_handler(Exception)
+async def internal_error(request: Request, exc):
+    return safe_error(500, "INTERNAL_ERROR", getattr(request.state, "request_id", uuid4().hex))
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        database = True
+    except Exception:
+        database = False
+    return {
+        "database": database,
+        "llm_configured": settings.llm_configured,
+        "model_status": "LIVE_CONFIGURED" if settings.llm_configured else "UNAVAILABLE",
+        "worker": "separate_process_required",
+    }
+
+
+@app.post("/v1/sessions/demo", status_code=201)
+def demo_session(db=Depends(get_db)):
+    return create_demo(db)
+
+
+@app.get("/v1/session")
+def session(context=Depends(current), db=Depends(get_db)):
+    return session_payload(db, context)
+
+
+@app.post("/v1/session/logout", status_code=204)
+def logout(context=Depends(current), db=Depends(get_db)):
+    db.delete(context["session"])
+    db.commit()
+    return Response(status_code=204)
+
+
+@app.get("/v1/projects")
+def projects(context=Depends(current), db=Depends(get_db)):
+    return {
+        "items": [
+            {"id": p.id, "name": p.name}
+            for p in db.scalars(
+                select(Project).where(Project.workspace_id == context["workspace"].id)
+            )
+        ]
+    }
+
+
+@app.get("/v1/people")
+def people(context=Depends(current), db=Depends(get_db)):
+    return {
+        "items": [
+            {"id": p.id, "display_name": p.display_name, "aliases": p.aliases}
+            for p in db.scalars(
+                select(Person).where(Person.workspace_id == context["workspace"].id)
+            )
+        ]
+    }
+
+
+@app.get("/v1/tasks")
+def tasks(
+    project_id: str | None = None,
+    status: str | None = None,
+    search: str | None = None,
+    context=Depends(current),
+    db=Depends(get_db),
+):
+    query = select(Task).where(Task.workspace_id == context["workspace"].id)
+    if project_id:
+        query = query.where(Task.project_id == project_id)
+    if status:
+        query = query.where(Task.status == status)
+    if search:
+        query = query.where(Task.title.ilike("%" + search[:100] + "%"))
+    return {
+        "items": [
+            task_json(db, task)
+            for task in db.scalars(query.order_by(Task.updated_at.desc()).limit(200))
+        ]
+    }
+
+
+@app.post("/v1/tasks", status_code=201)
+def task_create(body: TaskCreate, context=Depends(current), db=Depends(get_db)):
+    patch = body.model_dump(mode="json", exclude={"project_id"})
+    task = create_task(
+        db, context["workspace"].id, body.project_id, patch, "manual:" + context["person"].id
+    )
+    db.commit()
+    return task_json(db, task)
+
+
+@app.get("/v1/tasks/{task_id}")
+def task_get(task_id: str, context=Depends(current), db=Depends(get_db)):
+    return task_detail(db, scoped(db, Task, task_id, context["workspace"].id))
+
+
+@app.patch("/v1/tasks/{task_id}")
+def task_patch(task_id: str, body: MutationInput, context=Depends(current), db=Depends(get_db)):
+    task = mutate(
+        db,
+        context["workspace"].id,
+        task_id,
+        body.expected_version,
+        body.patch.model_dump(mode="json", exclude_unset=True),
+        "manual:" + context["person"].id,
+        manual=True,
+    )
+    db.commit()
+    return task_json(db, task)
+
+
+@app.post("/v1/tasks/{task_id}/undo")
+def task_undo(task_id: str, body: VersionInput, context=Depends(current), db=Depends(get_db)):
+    task = undo(
+        db,
+        context["workspace"].id,
+        task_id,
+        body.expected_version,
+        "manual:" + context["person"].id,
+    )
+    db.commit()
+    return task_json(db, task)
+
+
+@app.get("/v1/briefs/today")
+def brief(context=Depends(current), db=Depends(get_db)):
+    today = datetime.now(ZoneInfo(context["workspace"].timezone)).date().isoformat()
+    rows = db.scalars(
+        select(Task).where(
+            Task.workspace_id == context["workspace"].id, Task.status.notin_(["done", "cancelled"])
+        )
+    ).all()
+    pending = db.scalars(
+        select(Proposal).where(
+            Proposal.workspace_id == context["workspace"].id, Proposal.status == "pending"
+        )
+    ).all()
+    return {
+        "due_today": [task_json(db, t) for t in rows if t.due_date == today],
+        "overdue": [task_json(db, t) for t in rows if t.due_date and t.due_date < today],
+        "waiting": [task_json(db, t) for t in rows if t.status == "blocked"],
+        "needs_review": len(pending),
+        "summary": f"Có {len(rows)} công việc đang mở và {len(pending)} đề xuất cần xem xét. Không dùng số liệu tiết kiệm thời gian giả định.",
+    }
+
+
+@app.get("/v1/integrations")
+def integrations(context=Depends(current), db=Depends(get_db)):
+    from app.db import IntegrationConnection
+
+    rows = db.scalars(
+        select(IntegrationConnection).where(
+            IntegrationConnection.workspace_id == context["workspace"].id
+        )
+    ).all()
+    items = []
+    for provider in ("slack", "trello", "asr"):
+        row = next((connection for connection in rows if connection.provider == provider), None)
+        status = row.status if row else "setup_required"
+        capabilities = []
+        if status == "connected":
+            capabilities = (
+                ["read_events", "message_shortcut"] if provider == "slack" else ["read_status"]
+            )
+            if provider == "trello" and row.config.get("write_authorized"):
+                capabilities.append("write_task")
+        items.append(
+            {
+                "provider": provider,
+                "status": status,
+                "capabilities": capabilities,
+                "message": "Đã xác minh kết nối đọc; trạng thái ghi tùy kết quả từng tác vụ."
+                if status == "connected"
+                else "Chưa kết nối hoặc đã tạm dừng; không tự gửi nội dung ra ngoài.",
+            }
+        )
+    return {"items": items}
+
+
+@app.post("/v1/ingest/text", status_code=202)
+@app.post("/v1/ingest/transcript", status_code=202)
+def ingest(body: IngestInput, context=Depends(current), db=Depends(get_db)):
+    from sqlalchemy.exc import IntegrityError
+
+    from app.ingestion import enqueue
+
+    result = None
+    try:
+        result = enqueue(db, context["workspace"], body)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        result = enqueue(db, context["workspace"], body)
+        db.commit()
+    return result
+
+
+@app.get("/v1/jobs/{job_id}")
+def job_get(job_id: str, context=Depends(current), db=Depends(get_db)):
+    return job_json(scoped(db, Job, job_id, context["workspace"].id))
+
+
+@app.post("/v1/jobs/{job_id}/retry")
+def job_retry(job_id: str, context=Depends(current), db=Depends(get_db)):
+    from app.db import now
+
+    job = scoped(db, Job, job_id, context["workspace"].id, lock=True)
+    if job.state not in {"failed", "retry"} or job.attempts >= settings.job_max_attempts:
+        raise HTTPException(409, "RETRY_LIMIT")
+    job.state, job.next_run, job.error = "pending", now(), None
+    db.commit()
+    return job_json(job)
+
+
+@app.get("/v1/proposals")
+def proposals(context=Depends(current), db=Depends(get_db)):
+    rows = db.scalars(
+        select(Proposal)
+        .where(Proposal.workspace_id == context["workspace"].id)
+        .order_by(Proposal.created_at.desc())
+        .limit(200)
+    )
+    return {"items": [proposal_json(db, proposal) for proposal in rows]}
+
+
+@app.post("/v1/proposals/{proposal_id}/accept")
+def proposal_accept(
+    proposal_id: str, body: AcceptInput, context=Depends(current), db=Depends(get_db)
+):
+    from app.engine import accept_proposal
+
+    proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
+    task = accept_proposal(
+        db,
+        proposal,
+        context["person"].id,
+        body.patch.model_dump(mode="json", exclude_unset=True) if body.patch else None,
+    )
+    db.commit()
+    return {"proposal": proposal_json(db, proposal), "task": task_json(db, task) if task else None}
+
+
+@app.post("/v1/proposals/{proposal_id}/reject")
+def proposal_reject(proposal_id: str, context=Depends(current), db=Depends(get_db)):
+    proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
+    if proposal.status != "pending":
+        raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
+    proposal.status = "rejected"
+    db.commit()
+    return proposal_json(db, proposal)
+
+
+@app.get("/v1/decisions")
+def decisions(context=Depends(current), db=Depends(get_db)):
+    rows = db.scalars(
+        select(Decision).where(Decision.workspace_id == context["workspace"].id).limit(200)
+    )
+    from app.db import Evidence
+
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "statement": row.statement,
+                "created_at": row.created_at,
+                "evidence": [
+                    evidence_json(db, e)
+                    for e in db.scalars(
+                        select(Evidence).where(
+                            Evidence.workspace_id == context["workspace"].id,
+                            Evidence.id.in_(row.evidence_ids),
+                        )
+                    )
+                ],
+            }
+            for row in rows
+        ]
+    }
+
+
+@app.get("/v1/demo/scenarios")
+def demo_scenarios(context=Depends(current)):
+    from app.fixtures import scenarios
+
+    return {
+        "items": [
+            {
+                **scenario,
+                "steps": [
+                    {key: value for key, value in step.items() if key != "fixture"}
+                    for step in scenario["steps"]
+                ],
+            }
+            for scenario in scenarios()
+        ]
+    }
+
+
+@app.post("/v1/workspaces/{workspace_id}/demo/reset")
+def demo_reset(workspace_id: str, context=Depends(current), db=Depends(get_db)):
+    from sqlalchemy import delete
+
+    from app.auth import seed
+    from app.db import (
+        Dependency,
+        Evidence,
+        ExternalMapping,
+        Outbox,
+        SourceEvent,
+        TaskEvent,
+        TaskEvidence,
+    )
+
+    if workspace_id != context["workspace"].id or not context["workspace"].synthetic:
+        raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
+    workspace = context["workspace"]
+    from app.db import Workspace
+
+    db.scalar(select(Workspace).where(Workspace.id == workspace.id).with_for_update())
+    ids = list(db.scalars(select(Task.id).where(Task.workspace_id == workspace.id)))
+    db.execute(delete(TaskEvidence).where(TaskEvidence.task_id.in_(ids)))
+    for model in (
+        ExternalMapping,
+        Outbox,
+        Dependency,
+        TaskEvent,
+        Proposal,
+        Decision,
+        Job,
+        Evidence,
+        SourceEvent,
+        Task,
+    ):
+        db.execute(delete(model).where(model.workspace_id == workspace.id))
+    project = db.scalar(select(Project).where(Project.workspace_id == workspace.id).limit(1))
+    people = list(
+        db.scalars(
+            select(Person).where(Person.workspace_id == workspace.id).order_by(Person.display_name)
+        )
+    )
+    seed(db, workspace, project, people)
+    db.commit()
+    return {"reset": True, "synthetic": True}
+
+
+@app.post("/v1/tasks/{task_id}/complete")
+@app.post("/v1/tasks/{task_id}/cancel")
+def task_lifecycle(
+    task_id: str, body: VersionInput, request: Request, context=Depends(current), db=Depends(get_db)
+):
+    operation = "COMPLETE" if request.url.path.endswith("/complete") else "CANCEL"
+    task = mutate(
+        db,
+        context["workspace"].id,
+        task_id,
+        body.expected_version,
+        {"status": "done" if operation == "COMPLETE" else "cancelled"},
+        "manual:" + context["person"].id,
+        operation=operation,
+        manual=True,
+    )
+    db.commit()
+    return task_json(db, task)
+
+
+@app.get("/v1/tasks/{task_id}/evidence")
+@app.get("/v1/tasks/{task_id}/timeline")
+@app.get("/v1/tasks/{task_id}/dependencies")
+def task_sections(task_id: str, request: Request, context=Depends(current), db=Depends(get_db)):
+    detail = task_detail(db, scoped(db, Task, task_id, context["workspace"].id))
+    key = {"evidence": "evidence", "timeline": "history", "dependencies": "dependencies"}[
+        request.url.path.rsplit("/", 1)[-1]
+    ]
+    return {"items": detail[key]}
+
+
+@app.patch("/v1/settings")
+def settings_update(body: SettingsInput, context=Depends(current), db=Depends(get_db)):
+    context["workspace"].automation_policy = body.automation_policy
+    db.commit()
+    return workspace_json(context["workspace"])

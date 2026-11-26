@@ -1,0 +1,39 @@
+# Replace https://followthrough.example.invalid with authorized public HTTPS API URL.
+display_information:
+  name: FOLLOWTHROUGH
+  description: Evidence-backed commitments in explicitly enabled channels
+  background_color: "#233529"
+features:
+  bot_user:
+    display_name: FOLLOWTHROUGH
+    always_online: false
+  shortcuts:
+    - name: Capture commitment
+      type: message
+      callback_id: followthrough_capture
+      description: Confirm analysis of this message
+  slash_commands:
+    - command: /followthrough
+      url: https://followthrough.example.invalid/webhooks/slack/commands
+      description: View tasks and manage authorized capture
+      usage_hint: help | mine | today | project | pause | sync
+      should_escape: true
+oauth_config:
+  scopes:
+    bot:
+      - channels:history
+      - app_mentions:read
+      - commands
+      - chat:write
+settings:
+  event_subscriptions:
+    request_url: https://followthrough.example.invalid/webhooks/slack/events
+    bot_events:
+      - message.channels
+      - app_mention
+  interactivity:
+    is_enabled: true
+    request_url: https://followthrough.example.invalid/webhooks/slack/interactions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

@@ -1,0 +1,27 @@
+'use client';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { api, json, type Session, type Ready, type Task, type Person, type Project, type Proposal, type Brief, type Integration, type Scenario, type Decision } from '@/lib/api';
+type Hub = {
+  session: Session | null; ready: Ready | null; tasks: Task[]; people: Person[]; projects: Project[]; proposals: Proposal[]; integrations: Integration[]; scenarios: Scenario[]; decisions: Decision[]; brief: Brief | null;
+  loading: boolean; error: string; toast: string; notify: (value: string) => void; refresh: () => Promise<void>; start: () => Promise<void>; logout: () => Promise<void>; reset: () => Promise<void>; generation: number;
+};
+const Context = createContext<Hub | null>(null);
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null); const [ready, setReady] = useState<Ready | null>(null); const [tasks, setTasks] = useState<Task[]>([]); const [people, setPeople] = useState<Person[]>([]); const [projects, setProjects] = useState<Project[]>([]); const [proposals, setProposals] = useState<Proposal[]>([]); const [integrations, setIntegrations] = useState<Integration[]>([]); const [scenarios, setScenarios] = useState<Scenario[]>([]); const [decisions, setDecisions] = useState<Decision[]>([]); const [brief, setBrief] = useState<Brief | null>(null);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [toast, setToast] = useState(''); const [generation, setGeneration] = useState(0); const version = useRef(0);
+  const refresh = useCallback(async () => {
+    const current = version.current;
+    const [s, t, p, projects, proposals, integrations, scenarios, decisions, brief] = await Promise.all([
+      api<Session>('/v1/session'), api<{ items: Task[] }>('/v1/tasks'), api<{ items: Person[] }>('/v1/people'), api<{ items: Project[] }>('/v1/projects'), api<{ items: Proposal[] }>('/v1/proposals'), api<{ items: Integration[] }>('/v1/integrations'), api<{ items: Scenario[] }>('/v1/demo/scenarios').catch(error => { if (error.status === 403) return { items: [] }; throw error; }), api<{ items: Decision[] }>('/v1/decisions'), api<Brief>('/v1/briefs/today'),
+    ]);
+    if (current !== version.current) return;
+    setSession(s); setTasks(t.items); setPeople(p.items); setProjects(projects.items); setProposals(proposals.items); setIntegrations(integrations.items); setScenarios(scenarios.items); setDecisions(decisions.items); setBrief(brief); setError('');
+  }, []);
+  useEffect(() => { let active = true; api<Ready>('/ready').then(value => { if (active) setReady(value); }).catch(() => {}); refresh().catch(err => { if (active && err.status !== 401) setError(err.message); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; version.current++; }; }, [refresh]);
+  const start = async () => { setLoading(true); setError(''); try { await api<Session>('/v1/sessions/demo', json({})); await refresh(); setToast('Đã tạo không gian giả lập riêng cho phiên của bạn.'); } catch (err) { setError((err as Error).message); } finally { setLoading(false); } };
+  const clear = () => { version.current++; setSession(null); setTasks([]); setPeople([]); setProjects([]); setProposals([]); setScenarios([]); setDecisions([]); setIntegrations([]); setBrief(null); setGeneration(value => value + 1); };
+  const logout = async () => { try { await api('/v1/session/logout', { method: 'POST' }); clear(); setToast('Đã đăng xuất. Phiên máy chủ đã bị thu hồi.'); } catch (err) { setError((err as Error).message); } };
+  const reset = async () => { if (!session) return; setLoading(true); try { await api(`/v1/workspaces/${session.workspace.id}/demo/reset`, json({})); version.current++; setGeneration(value => value + 1); await refresh(); setToast('Đã đặt lại dữ liệu giả lập trong không gian của bạn.'); } catch (err) { setError((err as Error).message); } finally { setLoading(false); } };
+  return <Context.Provider value={{ session, ready, tasks, people, projects, proposals, integrations, scenarios, decisions, brief, loading, error, toast, notify: setToast, refresh, start, logout, reset, generation }}>{children}</Context.Provider>;
+}
+export function useHub() { const context = useContext(Context); if (!context) throw new Error('WorkspaceProvider missing'); return context; }

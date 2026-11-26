@@ -1,0 +1,118 @@
+"""Strict HTTP and model-facing mutation contracts."""
+
+from datetime import date, datetime
+from typing import Literal
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Operation = Literal[
+    "CREATE",
+    "PATCH",
+    "LINK_EVIDENCE",
+    "COMPLETE",
+    "REOPEN",
+    "CANCEL",
+    "PROPOSE_DEPENDENCY",
+    "ASK_CLARIFICATION",
+    "NO_OP",
+]
+Status = Literal["open", "in_progress", "blocked", "done", "cancelled"]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class TaskCreate(Strict):
+    project_id: str
+    title: str = Field(min_length=1, max_length=300)
+    description: str = Field(default="", max_length=10000)
+    owner_id: str | None = None
+    due_date: date | None = None
+
+    @field_validator("title")
+    @classmethod
+    def nonblank(cls, value):
+        if not value.strip():
+            raise ValueError("blank")
+        return value.strip()
+
+
+class TaskPatch(Strict):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    description: str | None = Field(default=None, max_length=10000)
+    owner_id: str | None = None
+    due_date: date | None = None
+    status: Status | None = None
+
+
+class MutationInput(Strict):
+    expected_version: int = Field(ge=1)
+    patch: TaskPatch
+
+
+class VersionInput(Strict):
+    expected_version: int = Field(ge=1)
+
+
+class IngestInput(Strict):
+    project_id: str
+    text: str = Field(min_length=1, max_length=20000)
+    occurred_at: datetime
+    timezone: str = "Asia/Ho_Chi_Minh"
+    actor_id: str | None = None
+    source_type: Literal["manual", "meeting"] = "manual"
+    consent_to_process: bool
+    fixture_mode: bool = False
+    external_event_id: str | None = Field(default=None, min_length=1, max_length=200)
+
+    @field_validator("occurred_at")
+    @classmethod
+    def aware(cls, value):
+        if value.tzinfo is None:
+            raise ValueError("timezone required")
+        return value
+
+    @field_validator("timezone")
+    @classmethod
+    def zone(cls, value):
+        try:
+            ZoneInfo(value)
+        except (KeyError, ValueError):
+            raise ValueError("unknown timezone") from None
+        return value
+
+
+class AcceptInput(Strict):
+    patch: TaskPatch | None = None
+
+
+class SettingsInput(Strict):
+    automation_policy: Literal["observe", "balanced", "proactive"]
+
+
+class GroundedQuote(Strict):
+    source_event_id: str
+    quote: str = Field(min_length=1, max_length=20000)
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+
+
+class Candidate(Strict):
+    operation: Operation
+    title: str = Field(min_length=1, max_length=300)
+    target_task_id: str | None = None
+    owner_ref: str | None = None
+    deadline_raw: str | None = Field(default=None, max_length=200)
+    patch: TaskPatch = Field(default_factory=TaskPatch)
+    evidence: list[GroundedQuote] = Field(min_length=1, max_length=5)
+    uncertainties: list[str] = Field(default_factory=list, max_length=10)
+    acceptance_state: Literal["explicit", "proposed", "unknown"] = "unknown"
+    dependency_task_id: str | None = None
+
+
+class Extraction(Strict):
+    items: list[Candidate] = Field(max_length=20)
+    decisions: list[str] = Field(default_factory=list, max_length=10)
+    ignored: int = Field(default=0, ge=0)
