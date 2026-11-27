@@ -10,6 +10,9 @@ Livegroundedassistantmoduleanswereddeadline01Decwithtask/evidencecitations24.07s
 ## Unified post-live regression
 `LLM_API_KEY= LLM_MODEL= LLM_BASE_URL= LLM_OUTPUT_MODE=json_schema TEST_DATABASE_URL=... uv run pytest -q` returned **81passed**,1deprecationwarning,5.70sec. Includes3actualPostgrestestsand78isolated/mockedtests; no liveprovidercallsduringregression. Workerstop/restored. DeployedassistantactualHTTP200 answereddeadlinewithvalidtask/evidencecitations25.64sec. Newassistant/audioUIsuite10/10simulatedchecks passed18.6sec onDocker3100; distinguishfrom12coreactualAPIbrowserchecks.
 
+## Real live assistant browser acceptance
+`FT_LIVE_TESTS=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npx playwright test tests/live-assistant.spec.ts --project=desktop`:1passed9.4sec,actualmodelcall,noAPIintercepts. Newfictionalmanualtask→questiononUI→real200LIVE_AI→validatedtaskcitation+correctdate→renderedanswer. Defaultsuite skips thiscaseunlessexplicitlyenabled. OldcustomAIabsenceUIcasenowexplicit503simulationtoavoidunexpectedrealmodelcallsafterconfiguration.
+
 ## Actual results
 | Command/check | Observed result | Scope |
 |---|---|---|

@@ -36,6 +36,8 @@ test('exact fixture creates updates links one canonical task, review and undo',a
 });
 
 test('custom AI absence honest, consent required, edited fixture no longer fixture',async({page})=>{
+  // Simulate only unavailable-provider recovery; never call a paid live model in default regression.
+  await page.route('**/api/v1/ingest/text',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'AI_UNAVAILABLE',message:'Mô hình AI chưa được cấu hình cho lượt kiểm thử mô phỏng.',request_id:'synthetic-ui-recovery',retryable:true}})}));
   await boot(page);await navigate(page,'/capture');await page.locator('#capture-text').fill('Tôi tự nhập nội dung không thuộc mẫu.');await expect(page.getByRole('button',{name:'Gửi nội dung để xử lý'})).toBeDisabled();await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Gửi nội dung để xử lý'}).click();await expect(page.locator('.error-box')).toContainText(/AI|mô hình|cấu hình/i);
   await page.getByLabel('Chọn kịch bản').selectOption('payment-api-lifecycle');await expect(page.locator('.fixture-indicator')).toBeVisible();await page.locator('#capture-text').fill('Nội dung mẫu đã sửa');await expect(page.locator('.fixture-indicator')).toHaveCount(0);await expect(page.getByRole('button',{name:'Gửi nội dung để xử lý'})).toBeVisible();
 });

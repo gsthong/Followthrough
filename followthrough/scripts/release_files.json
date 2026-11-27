@@ -85,6 +85,7 @@
   "followthrough/apps/web/tests/assistant.spec.ts",
   "followthrough/apps/web/tests/audio.spec.ts",
   "followthrough/apps/web/tests/hub.spec.ts",
+  "followthrough/apps/web/tests/live-assistant.spec.ts",
   "followthrough/apps/web/tests/session-import.spec.ts",
   "followthrough/apps/web/tsconfig.json",
   "followthrough/compose.local-provider.yaml",
