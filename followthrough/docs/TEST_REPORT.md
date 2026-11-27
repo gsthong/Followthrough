@@ -5,7 +5,7 @@ BEFORE results are legacy and not counted. No live model, Slack install, Trello 
 ## Actual results
 | Command/check | Observed result | Scope |
 |---|---|---|
-| API `TEST_DATABASE_URL=... uv run pytest -q` | **58 passed**,1deprecation warning,7.93s | Includes3realPostgres tests;55isolatedunit/inprocess/faketransport tests. Worker stopped for global-queue concurrency tests then restored. |
+| API `TEST_DATABASE_URL=... uv run pytest -q` | **60 passed**,1deprecation warning,9.24s | Fullsuite rerun includes2newpreflighttests plus3realPostgres tests;57isolatedunit/inprocess/faketransport tests. Worker stopped for global-queue concurrency tests then restored. |
 | API Ruff check/format | PASS | Actual current app/tests, not merelyplanned. |
 | Connectors `uv run --group dev pytest -q` | **29 passed**,3.81s | Offline fakeHTTP/ASGI contracts, not liveSlack/Trello. |
 | Lead production `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e` | **12/12 passed** | Actual DockerAPI/Postgres/worker/Nextweb, desktop1440/mobile360. FixtureAI explicitlyDEMO_FIXTURE. |
