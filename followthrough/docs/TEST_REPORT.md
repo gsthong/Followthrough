@@ -7,6 +7,9 @@ Ownerprovidedauthorizedlocalmodelendpoint/model; keykeptignoredserverdotenv0600 
 Actual3newnonfixturemessages throughAPI/Postgres/worker/model: sameUUID10c9063c-876c-47b5-ba19-611dda5383a0; CREATEdue30Nov(version1,reviewed),PATCHdue01Dec(version2,automatic),repeatLINK(version3,automatic),3evidence.19.70/30.76/27.66secondsobserved. Firstattemptrevealed 'trước ngày' parserbug, fixedandrerunpassed; nofailedresultshidden. Stored evaluation/live_smoke.json, not150eventbenchmark/generalizationproof.
 Livegroundedassistantmoduleanswereddeadline01Decwithtask/evidencecitations24.07sec, actualmodelnotfake. Initial30sectimeoutexposedproviderlatency,bounded75srouteconfigured; HTTP/UIchecknext. Assistant9offlinecases,ASR5mockcases,automation6offlinecasesadded; deterministiccurrentbackend78passed/3PGdeselected. ASRcredentialsabsent: noactualtranscriptionclaim. AssistantUImocks6/6andaudioUImocks4/4passed; notliveproviderbrowserproof.
 
+## Unified post-live regression
+`LLM_API_KEY= LLM_MODEL= LLM_BASE_URL= LLM_OUTPUT_MODE=json_schema TEST_DATABASE_URL=... uv run pytest -q` returned **81passed**,1deprecationwarning,5.70sec. Includes3actualPostgrestestsand78isolated/mockedtests; no liveprovidercallsduringregression. Workerstop/restored. DeployedassistantactualHTTP200 answereddeadlinewithvalidtask/evidencecitations25.64sec. Newassistant/audioUIsuite10/10simulatedchecks passed18.6sec onDocker3100; distinguishfrom12coreactualAPIbrowserchecks.
+
 ## Actual results
 | Command/check | Observed result | Scope |
 |---|---|---|
