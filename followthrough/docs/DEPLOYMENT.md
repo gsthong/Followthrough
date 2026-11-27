@@ -5,6 +5,9 @@ PostgreSQL16 + API + durable extraction worker + Trello sink + Next.js web. Root
 
 Worker/sink are not HTTP services: inherited API healthcheck is explicitly disabled there. Initial container unhealthy result came from hitting nonexistent workerlocalhost:8100, not evidence queued work had failed. Recreated workers with correct configuration and actual five-event pipeline smoke verified processing. PostgreSQL volume retained; never `down -v` without explicit owner authorization.
 
+## Read-only preflight
+Run `cd followthrough/apps/api && uv run python -m app.preflight`. This queries only local configured database/migration and content-free queue counts, reports configuration presence, and sends zero external requests. `llm_connectivity`, integration success and public reachability remain NOT_TESTED even when keys/HTTPS are present. Nonzero exit means local DB/migrations not ready; zero exit does not certify live release. Never paste secrets into terminal output or chat.
+
 ## Operator preparation
 1. Choose authorized container host with persistent Postgres and always-on worker processes. No free-tier/cost claims assumed. Owner must authorize any paid/public provisioning.
 2. Configure strong database password, APP_SECRET>=32randomcharacters, HTTPS APP_BASE_URL/FRONTEND_URL and server-only BACKEND_URL; no credentials in browser/build/source. Local default localdev password is not a cloud configuration.
