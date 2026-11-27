@@ -55,3 +55,22 @@ Verification-only against user-committed checkout `c3def50`; no application sour
 - Actual `artifacts/welcome-desktop.png`, `artifacts/today-desktop.png`, `artifacts/task-mobile.png` refreshed by this run. Today desktop visually inspected with27November date. Screenshots contain only synthetic test content.
 
 True private operator-provisioned workspace browser verification remains a separate lead-provided fixture/acceptance step; existing12 import tests use a valid synthetic bearer and must not be relabeled as private provisioning. No external AI/Slack/Trello/ASR calls, public hosting or provider credential claims. Docker services left running untouched; only test job started and collected.
+
+## Grounded assistant UI — 2026-11-27 product phase2
+
+Added `/assistant` and navigation entry, using POST `/v1/assistant/ask` with explicit question/context provider consent and optional selected project. Four prompt starters cover today's priorities, blockers, deadline reasons and report drafts. Answers render as plain text, retain unknowns and open canonical TaskDetail from citation buttons. UI states answer/draft does not create, complete or send anything. Actual model unavailability remains an error; no fixture substitute. Question/result state and request version clear on reset, workspace change and unmount; cancellation ignores stale responses.
+
+- `npm run typecheck && NEXT_TELEMETRY_DISABLED=1 npm run build`: exit0, `/assistant` compiled.
+- Managed spare frontend3110 used solely for simulations; Docker3100 left untouched.
+- `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3110 npx playwright test tests/assistant.spec.ts && npm run typecheck`: **6/6 passed**, exit0 (3desktop+3mobile). Every API response in this test file deliberately intercepted; tests named **SIMULATED**, not live model evidence. Cases cover consent prevents requests, citations open drawer, unknowns/draft disclaimer,503 recovery,360px overflow, cancellation and reset ignoring stale responses.
+- No actual model call made by frontend owner; awaiting lead live-gate/API wiring permission. Backend schema inspected and matches question2000chars/project/citations/unknowns/LIVE_AI contract. Spare3110 process killed and collected after tests; no additional process left running. Source ready for lead web-image rebuild, actual live assistant verification remains pending.
+
+## Audio capture UI — 2026-11-27 product phase2
+
+Added capability-gated audio panel in capture meeting mode. GET `/v1/audio/status` must confirm configured ASR before upload/mic enable. Separate recording-rights and external processing consent. Native MediaRecorder opens mic only after explicit user click, shows recording indicator/stop, bounds5minutes/15MiB, stops media tracks on stop/error/reset/unmount and invalidates late responses. Audio remains in memory; no fake meeting bot or assumed remote-speaker capture. Upload result requires LIVE_ASR+ingested:false, inserts editable transcript and resets ingestion consent; no automatic source/task creation.
+
+Proxy body limit remains128KiB except exact `/v1/meetings/audio`16MiB bounded multipart envelope. Audio proxy100s/client105s; assistant-only proxy85s/client90s as coordinated with lead; other request bounds unchanged50s/55s. No broad timeout or upload bypass.
+
+- `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3110 npx playwright test tests/audio.spec.ts && npm run typecheck`: **4/4 passed (8.9s)**, exit0. Two explicit **SIMULATED** paths on desktop/mobile: unavailable ASR disables audio with editable text alternative; configured upload requires both consents and returns editable transcript without ingest. All API responses intercepted, synthetic byte payload only, no actual mic or ASR/provider call.
+- Final `npm run typecheck && NEXT_TELEMETRY_DISABLED=1 npm run build` after targeted assistant timeouts: exit0, all routes compiled.
+- Spare3110 process stopped/collected. Docker3100 unchanged, latest image rebuild belongs to lead. Real audio transcription and physical microphone recording remain unverified, not counted as live ASR evidence.

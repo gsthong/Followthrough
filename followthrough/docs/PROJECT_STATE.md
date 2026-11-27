@@ -2,6 +2,11 @@
 
 Updated2026-11-27 Asia/Ho_Chi_Minh. Execution ownerlead. Full265line54,726bytesmaster spec read/copied with SHA2563ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFOREpipeline replaced, recoverableonarchive/before c684bd5. Activebranchfollowthrough (usercheckpointc3def50 existsandtracksprivateorigin/followthrough).
 
+## Product-intelligence phase — user authorized live provider and periodic private pushes
+2026-11-27 user supplied local OpenAI-compatible provider/model and authorized use. Key stored only ignoredfollowthrough/.env0600, never inGit/frontend/docs; user warned chat-exposedkeyshouldrotate. Actualmodelcatalog200/modelpresent. json_schema extractiontimedout30s twice; json_object empiricallyworks19–31s. Addedexplicit LLM_OUTPUT_MODE andbounded75s inference/longerjoblease. Dockerbridge→hostTCPtimedout; Linuxlocal-only hostnetworkoverride fixes route withoutfirewall/publicexposure. API/webbindloopback.
+Actualnewcustom(nonfixture)3-eventliveAI smokePASS: taskUUID10c9063c-876c-47b5-ba19-611dda5383a0, CREATEdue2026-11-30(version1,reviewed), explicitPATCHdue2026-12-01(version2,automatic), repeatLINK(version3,automatic),3evidence. Latencies19.70/30.76/27.66sec. Initialrunfaileddatephrase 'trước ngày' -> parserfixedfromactualbugandrerunpassed. Evidenceevaluation/live_smoke.json; NOT150eventbenchmark.
+Actualgroundedassistant serviceLIVE_AI answerednewdeadline01Decwithcanonicaltask+exactevidencecitations24.07sec; first30sectimeoutfixedbounded75. Rawproviderprose onlysyntheticcontent, secretsneverlogged. UIassistantbuilt+6mocksPASS; audioroute+UIaddedwithASRindependentcredentialsabsent,5backendmocktests+4UImocksPASS(noactualaudio). AutomationworkeroptinTrelloperiodicpull>=60s+Slackjobresultnotificationsimplemented6offlinechecks, noliveSlack/Trellotokensyet. Fullbuild/realbrowserregressionandmilestonepushnext. No newarchitecture rewrite.
+
 ## Current verified local product
 - VietnameseNext.jsHub:Today,InboxAI,Tasks/board/dateview,Projects,Meetings/transcriptcapture,Decisions,Integrations,Settings. CookieproxyHttpOnly+SameSite/Secureprod; isolateddemoandprivateexisting-tokenimport.
 - FastAPI+SQLAlchemy+PostgreSQL16.16canonicalUUIDtasks,exactevidence,versions/history,manualfieldlocks,review/reject/undo,anchoreddates,tenantisolation.

@@ -19,6 +19,7 @@ from app.schemas import Extraction, IngestInput
         ("ngày mai", "2026-11-27"),
         ("28/11", "2026-11-28"),
         ("trước 28/11", "2026-11-28"),
+        ("trước ngày 30/11/2026", "2026-11-30"),
         ("2026-12-03", "2026-12-03"),
         ("cuối tuần", None),
         ("31/11", None),
@@ -62,6 +63,7 @@ def configured(monkeypatch):
     monkeypatch.setattr(settings, "llm_base_url", "https://provider.invalid/v1")
     monkeypatch.setattr(settings, "llm_api_key", SecretStr("synthetic-key"))
     monkeypatch.setattr(settings, "llm_model", "mock-test")
+    monkeypatch.setattr(settings, "llm_output_mode", "json_schema")
 
 
 def test_structured_mock_output_and_untrusted_input(configured):

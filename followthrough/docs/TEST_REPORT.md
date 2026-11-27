@@ -2,6 +2,11 @@
 
 BEFORE results are legacy and not counted. No live model, Slack install, Trello sandbox write or public deployment is claimed.
 
+## Live product-intelligence milestone —2026-11-27
+Ownerprovidedauthorizedlocalmodelendpoint/model; keykeptignoredserverdotenv0600 andnevercopiedintoreport/Git. Actualcatalog200/modelpresent. Schema-mode extractiontimedouttwice; configuredconstrainedjson_objectempiricallyworks. DockerbridgecannotreachhostproviderTCP; loopback-onlyLinuxhostnetworkoverridefixedwithoutfirewall/publicexposure.
+Actual3newnonfixturemessages throughAPI/Postgres/worker/model: sameUUID10c9063c-876c-47b5-ba19-611dda5383a0; CREATEdue30Nov(version1,reviewed),PATCHdue01Dec(version2,automatic),repeatLINK(version3,automatic),3evidence.19.70/30.76/27.66secondsobserved. Firstattemptrevealed 'trước ngày' parserbug, fixedandrerunpassed; nofailedresultshidden. Stored evaluation/live_smoke.json, not150eventbenchmark/generalizationproof.
+Livegroundedassistantmoduleanswereddeadline01Decwithtask/evidencecitations24.07sec, actualmodelnotfake. Initial30sectimeoutexposedproviderlatency,bounded75srouteconfigured; HTTP/UIchecknext. Assistant9offlinecases,ASR5mockcases,automation6offlinecasesadded; deterministiccurrentbackend78passed/3PGdeselected. ASRcredentialsabsent: noactualtranscriptionclaim. AssistantUImocks6/6andaudioUImocks4/4passed; notliveproviderbrowserproof.
+
 ## Actual results
 | Command/check | Observed result | Scope |
 |---|---|---|

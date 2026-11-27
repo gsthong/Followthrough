@@ -15,6 +15,8 @@ from followthrough_connectors.slack import make_slack_router
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.assistant import router as assistant_router
+from app.audio import router as audio_router
 from app.auth import create_demo, current, session_payload
 from app.config import settings
 from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, Task, get_db
@@ -113,17 +115,21 @@ class Guard:
             return await safe_error(503, "BUSY", request_id)(scope, receive, safe_send)
         self.active += 1
         count = 0
+        audio_upload = scope["path"] == "/v1/meetings/audio"
+        body_limit = 16 * 1024 * 1024 if audio_upload else 128 * 1024
 
         async def bounded_receive():
             nonlocal count
             message = await receive()
             count += len(message.get("body", b""))
-            if count > 128 * 1024:
+            if count > body_limit:
                 raise HTTPException(413, "REQUEST_TOO_LARGE")
             return message
 
         try:
-            async with asyncio.timeout(40):
+            async with asyncio.timeout(
+                100 if audio_upload else 85 if scope["path"] == "/v1/assistant/ask" else 40
+            ):
                 await self.app(scope, bounded_receive, safe_send)
         except TimeoutError:
             if not started:
@@ -135,6 +141,8 @@ class Guard:
 app.add_middleware(Guard)
 
 # Both surfaces use the same authenticated canonical domain and persistent queue.
+app.include_router(audio_router)
+app.include_router(assistant_router)
 app.include_router(operator_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)

@@ -25,7 +25,9 @@ def resolve_date(raw, occurred_at, timezone):
         return (anchor + timedelta(days=1)).isoformat(), []
     if normalized in {"hôm nay", "today"}:
         return anchor.isoformat(), []
-    match = re.fullmatch(r"(?:trước |ngày |hạn )?(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", normalized)
+    match = re.fullmatch(
+        r"(?:(?:trước|ngày|hạn|vào)\s+)*(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", normalized
+    )
     if match:
         day, month, year = match.groups()
         try:
@@ -95,6 +97,11 @@ def extract_live(source, people, tasks, transport=None):
             },
         },
     }
+    if settings.llm_output_mode == "json_object":
+        payload["response_format"] = {"type": "json_object"}
+        payload["messages"][0]["content"] += " Required JSON schema: " + json.dumps(
+            Extraction.model_json_schema()
+        )
     import time
 
     deadline = time.monotonic() + settings.llm_timeout_seconds
@@ -124,7 +131,12 @@ def extract_live(source, people, tasks, transport=None):
                         if len(body) > 128 * 1024 or time.monotonic() > deadline:
                             raise ValueError("AI_OUTPUT_LIMIT")
                 content = json.loads(body)["choices"][0]["message"]["content"]
-                return Extraction.model_validate_json(content)
+                extraction = Extraction.model_validate_json(content)
+                for item in extraction.items:
+                    # Providers often serialize optional fields as null. Null is not an explicit patch.
+                    values = item.patch.model_dump(exclude_none=True, exclude_unset=True)
+                    item.patch = type(item.patch).model_validate(values)
+                return extraction
             except (ValueError, KeyError, IndexError):
                 if attempt:
                     raise ValueError("AI_INVALID_OUTPUT") from None

@@ -23,6 +23,8 @@ services:
     env_file:
       - path: .env
         required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
     command: ["/bin/sh", "-c", "/app/followthrough/apps/api/.venv/bin/python -m app.migrate && exec /app/followthrough/apps/api/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8100 --no-access-log --no-proxy-headers"]
@@ -43,6 +45,8 @@ services:
     env_file:
       - path: .env
         required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
     healthcheck:
@@ -63,11 +67,30 @@ services:
     env_file:
       - path: .env
         required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
     healthcheck:
       disable: true
     command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.outbox_worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+  automation:
+    image: followthrough-api:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.automation"]
+    healthcheck:
+      disable: true
     depends_on:
       api:
         condition: service_healthy

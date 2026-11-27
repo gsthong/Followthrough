@@ -1,0 +1,43 @@
+{
+  "mode": "LIVE_AI",
+  "synthetic": true,
+  "independent_of_fixture": true,
+  "records": [
+    {
+      "step": 1,
+      "model_status": "LIVE_AI",
+      "task_id": "10c9063c-876c-47b5-ba19-611dda5383a0",
+      "title": "Làm báo cáo kiểm thử luồng đăng nhập",
+      "version": 1,
+      "due_date": "2026-11-30",
+      "evidence_count": 1,
+      "reviewed": [
+        "CREATE"
+      ],
+      "elapsed_seconds": 19.7
+    },
+    {
+      "step": 2,
+      "model_status": "LIVE_AI",
+      "task_id": "10c9063c-876c-47b5-ba19-611dda5383a0",
+      "title": "Làm báo cáo kiểm thử luồng đăng nhập",
+      "version": 2,
+      "due_date": "2026-12-01",
+      "evidence_count": 2,
+      "reviewed": [],
+      "elapsed_seconds": 30.76
+    },
+    {
+      "step": 3,
+      "model_status": "LIVE_AI",
+      "task_id": "10c9063c-876c-47b5-ba19-611dda5383a0",
+      "title": "Làm báo cáo kiểm thử luồng đăng nhập",
+      "version": 3,
+      "due_date": "2026-12-01",
+      "evidence_count": 3,
+      "reviewed": [],
+      "elapsed_seconds": 27.66
+    }
+  ],
+  "limitations": "Three authored live smoke messages, not independent150-event benchmark or generalization proof."
+}

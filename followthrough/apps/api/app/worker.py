@@ -44,7 +44,7 @@ def claim_job(db):
         return None
     job.state = "running"
     job.attempts += 1
-    job.lease_until = stamp + timedelta(seconds=60)
+    job.lease_until = stamp + timedelta(seconds=max(60, settings.llm_timeout_seconds + 30))
     job.lease_token = uid()
     result = job.id, job.lease_token
     db.commit()

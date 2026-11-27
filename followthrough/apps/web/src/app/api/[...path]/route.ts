@@ -16,16 +16,19 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   if (path[0] === 'v1' && !login && !token) return failure(401, 'SESSION_REQUIRED', 'Phiên đã kết thúc. Hãy mở lại không gian dùng thử.');
   const headers = new Headers(); if (token) headers.set('Authorization', `Bearer ${token}`);
   if (request.headers.get('content-type')) headers.set('Content-Type', request.headers.get('content-type')!);
+  const audio = path.join('/') === 'v1/meetings/audio';
+  const limit = audio ? 16 * 1024 * 1024 : 128 * 1024;
+  const limitMessage = audio ? 'Tệp và biểu mẫu vượt giới hạn 16 MB.' : 'Nội dung vượt giới hạn 128 KB.';
   let body: Uint8Array | undefined;
   if (unsafe) {
     const declared = Number(request.headers.get('content-length') || '0');
-    if (!Number.isFinite(declared) || declared > 128 * 1024) return failure(413, 'TOO_LARGE', 'Nội dung vượt giới hạn 128 KB.');
+    if (!Number.isFinite(declared) || declared > limit || declared < 0) return failure(413, 'TOO_LARGE', limitMessage);
     const chunks: Uint8Array[] = []; let size = 0; const reader = request.body?.getReader();
-    if (reader) { while (true) { const item = await reader.read(); if (item.done) break; size += item.value.byteLength; if (size > 128 * 1024) { await reader.cancel(); return failure(413, 'TOO_LARGE', 'Nội dung vượt giới hạn 128 KB.'); } chunks.push(item.value); } }
+    if (reader) { while (true) { const item = await reader.read(); if (item.done) break; size += item.value.byteLength; if (size > limit) { await reader.cancel(); return failure(413, 'TOO_LARGE', limitMessage); } chunks.push(item.value); } }
     if (size) { body = new Uint8Array(size); let offset = 0; for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.length; } }
   }
   try {
-    const upstream = await fetch(`${backend()}/${path.join('/')}${request.nextUrl.search}`, { method: request.method, headers, body: body as BodyInit | undefined, cache: 'no-store', signal: AbortSignal.timeout(45000), redirect: 'error' });
+    const upstream = await fetch(`${backend()}/${path.join('/')}${request.nextUrl.search}`, { method: request.method, headers, body: body as BodyInit | undefined, cache: 'no-store', signal: AbortSignal.timeout(audio ? 100000 : path.join('/') === 'v1/assistant/ask' ? 85000 : 50000), redirect: 'error' });
     const text = await upstream.text(); let response: NextResponse;
     if (login && upstream.ok) {
       const data = JSON.parse(text); const sessionToken = data.token;

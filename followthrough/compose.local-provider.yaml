@@ -1,0 +1,26 @@
+# Linux local-only override for an authorized provider bound on the host.
+# Does not publish cloud services or alter host firewall.
+services:
+  api:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@127.0.0.1:5544/followthrough
+      LLM_BASE_URL: http://127.0.0.1:20128/v1
+      DEMO_SESSIONS_PER_MINUTE: "60"
+    command: ["/bin/sh", "-c", "/app/followthrough/apps/api/.venv/bin/python -m app.migrate && exec /app/followthrough/apps/api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8100 --no-access-log --no-proxy-headers"]
+  worker:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@127.0.0.1:5544/followthrough
+      LLM_BASE_URL: http://127.0.0.1:20128/v1
+  sink:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@127.0.0.1:5544/followthrough
+  web:
+    network_mode: host
+    ports: !reset []
+    environment:
+      HOSTNAME: 127.0.0.1
+      BACKEND_URL: http://127.0.0.1:8100

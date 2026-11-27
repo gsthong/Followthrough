@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     llm_base_url: str = ""
     llm_api_key: SecretStr = SecretStr("")
     llm_model: str = ""
-    llm_timeout_seconds: float = Field(default=30, gt=0, le=30)
+    llm_timeout_seconds: float = Field(default=30, gt=0, le=90)
+    llm_output_mode: str = Field(default="json_schema", pattern=r"^(json_schema|json_object)$")
     cors_origins: list[str] = ["http://127.0.0.1:3100", "http://localhost:3100"]
     fixtures_path: Path = ROOT / "fixtures" / "scenarios.json"
     worker_poll_seconds: float = 1

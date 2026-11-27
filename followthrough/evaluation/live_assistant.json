@@ -1,0 +1,22 @@
+{
+  "synthetic": true,
+  "mode": "LIVE_AI",
+  "answer": {
+    "answer": "BẢN NHÁP — Chưa gửi báo cáo, chưa hoàn thành công việc và không thay đổi dữ liệu.\n\nHạn mới: 01/12/2026. Lịch sử tác vụ ghi hạn được đổi từ 30/11/2026 sang 01/12/2026.\n\nNguồn liên kết ghi: “Báo cáo kiểm thử luồng đăng nhập mình đã nhận sẽ dời hạn sang 01/12/2026.”\n\nLưu ý: Nguồn ghi ngày 28/11/2026, sau ngày cập nhật và ngày hiện tại của workspace là 27/11/2026.",
+    "citations": [
+      {
+        "task_id": "10c9063c-876c-47b5-ba19-611dda5383a0",
+        "evidence_id": null
+      },
+      {
+        "task_id": "10c9063c-876c-47b5-ba19-611dda5383a0",
+        "evidence_id": "26398e08-577c-4705-8971-0e45331172da"
+      }
+    ],
+    "unknowns": [
+      "Chưa rõ vì sao thời điểm của nguồn sau thời điểm cập nhật tác vụ."
+    ],
+    "model_status": "LIVE_AI"
+  },
+  "latency_seconds": 24.07
+}

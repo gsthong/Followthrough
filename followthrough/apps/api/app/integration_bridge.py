@@ -59,6 +59,7 @@ class SlackEnrollment(BaseModel):
     channel_id: str = Field(pattern=r"^[CG][A-Z0-9]{5,30}$")
     user_id: str = Field(pattern=r"^U[A-Z0-9]{5,30}$")
     project_id: str
+    notify_results: bool = False
     consent_to_process: bool
 
 
@@ -135,7 +136,11 @@ async def connect_slack(
         )
         db.add(connection)
     connection.status = "connected"
-    connection.config = {"bot_user_id": auth.get("user_id"), "consent": True}
+    connection.config = {
+        "bot_user_id": auth.get("user_id"),
+        "consent": True,
+        "notify_results": body.notify_results,
+    }
     route = db.scalar(
         select(ChannelRoute).where(
             ChannelRoute.workspace_id == context["workspace"].id,

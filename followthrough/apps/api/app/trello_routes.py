@@ -32,6 +32,8 @@ class Connect(BaseModel):
     list_id: str = Field(pattern=r"^[0-9a-fA-F]{24}$")
     done_list_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{24}$")
     write_authorized: bool = False
+    auto_pull: bool = False
+    pull_interval_seconds: int = Field(default=60, ge=60, le=3600)
     consent_to_process: bool
 
 

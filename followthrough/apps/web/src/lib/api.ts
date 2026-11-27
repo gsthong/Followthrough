@@ -16,7 +16,7 @@ export type Brief = { due_today: Task[]; overdue: Task[]; waiting: Task[]; needs
 export class ApiError extends Error { constructor(public code: string, message: string, public status: number) { super(message); } }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   try {
-    const response = await fetch(`/api${path}`, { ...options, cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(50000) });
+    const response = await fetch(`/api${path}`, { ...options, cache: 'no-store', credentials: 'same-origin', signal: options.signal || AbortSignal.timeout(path === '/v1/meetings/audio' ? 105000 : path === '/v1/assistant/ask' ? 90000 : 55000) });
     const body = response.status === 204 ? null : await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(body?.error?.code || 'REQUEST_FAILED', body?.error?.message || 'Chưa xử lý được yêu cầu. Vui lòng thử lại.', response.status);
     return body as T;
