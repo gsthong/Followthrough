@@ -295,6 +295,9 @@ class SlackBridge:
             with SessionLocal() as db:
                 workspace = db.get(Workspace, context["workspace_id"])
                 if metadata.get("source_removed"):
+                    db.scalar(
+                        select(Workspace).where(Workspace.id == workspace.id).with_for_update()
+                    )
                     # Preserve history, remove raw quotes, invalidate pending extraction only.
                     sources = db.scalars(
                         select(SourceEvent).where(
@@ -396,6 +399,16 @@ class SlackBridge:
         return await asyncio.to_thread(persist)
 
     async def slack_command(self, context, command, text):
+        if command == "help":
+            return {
+                "text": "FOLLOWTHROUGH: mine — việc của bạn; today — đến hạn hôm nay; project — việc dự án; pause — tạm dừng channel. Đồng bộ Trello cần kết nối và cấp quyền trên web/API."
+            }
+        if command == "sync":
+            return {
+                "text": "Chưa xếp hàng đồng bộ từ lệnh Slack. Dùng thao tác đồng bộ Trello đã xác thực trên web/API; không có card nào được cập nhật bởi lệnh này."
+            }
+        if command not in {"mine", "today", "project", "pause"}:
+            return {"text": "Lệnh chưa hỗ trợ. Dùng /followthrough help để xem chức năng hiện có."}
         if command == "pause":
             if not context["is_admin"]:
                 return {"text": "Chỉ quản trị viên có thể tạm dừng channel."}
@@ -425,6 +438,12 @@ class SlackBridge:
                 )
                 if command == "mine":
                     query = query.where(Task.owner_id == context["person_id"])
+                if command == "today":
+                    from zoneinfo import ZoneInfo
+
+                    workspace = db.get(Workspace, context["workspace_id"])
+                    today = datetime.now(ZoneInfo(workspace.timezone)).date().isoformat()
+                    query = query.where(Task.due_date == today)
                 tasks = db.scalars(query.limit(10)).all()
                 lines = [f"• {task.title} — {task.status}" for task in tasks]
                 return {
@@ -439,12 +458,33 @@ class SlackBridge:
         if action_id not in {"followthrough_accept", "followthrough_reject"}:
             return {"text": "Thao tác chưa được hỗ trợ; mở Inbox AI để xem chi tiết."}
 
+        import json
+        from uuid import UUID
+
+        try:
+            payload = json.loads(value)
+            proposal_id = str(UUID(payload["proposal_id"]))
+            expected_version = payload.get("expected_version")
+            if expected_version is not None and (
+                type(expected_version) is not int or expected_version < 1
+            ):
+                raise ValueError()
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(422, "INVALID_PROPOSAL_ACTION") from None
+
         def review():
             from app.db import Proposal
             from app.engine import accept_proposal
 
             with SessionLocal() as db:
-                proposal = scoped(db, Proposal, value, context["workspace_id"], lock=True)
+                db.scalar(
+                    select(Workspace)
+                    .where(Workspace.id == context["workspace_id"])
+                    .with_for_update()
+                )
+                proposal = scoped(db, Proposal, proposal_id, context["workspace_id"], lock=True)
+                if proposal.expected_version != expected_version:
+                    raise HTTPException(409, "VERSION_CONFLICT")
                 if not context["is_admin"] and (
                     not proposal.target_id
                     or scoped(db, Task, proposal.target_id, context["workspace_id"]).owner_id

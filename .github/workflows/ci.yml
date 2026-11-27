@@ -1,88 +1,78 @@
-name: BEFORE checks
+name: FOLLOWTHROUGH checks
 on:
   push:
   pull_request:
 permissions:
   contents: read
 jobs:
-  backend:
+  canonical-backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: followthrough
+          POSTGRES_PASSWORD: localdev
+          POSTGRES_DB: followthrough
+        ports: ['5544:5432']
+        options: >-
+          --health-cmd "pg_isready -U followthrough -d followthrough"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough
+      TEST_DATABASE_URL: postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough
+    defaults:
+      run:
+        working-directory: followthrough/apps/api
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
           version: '0.13.7'
-          enable-cache: true
       - run: uv sync --frozen --python 3.12
-        working-directory: backend
+      - run: uv run python -m app.migrate
       - run: uv run pytest -q
-        working-directory: backend
       - run: uv run ruff check app tests
-        working-directory: backend
-      - name: Audit exact locked backend environment
-        run: uv run --with pip-audit pip-audit --path .venv/lib/python3.12/site-packages --progress-spinner off
-        working-directory: backend
-      - run: uv run python ../scripts/evaluate.py
-        working-directory: backend
-  frontend:
+      - run: uv run python ../../scripts/evaluate.py
+      - run: uv run --with pip-audit pip-audit --path .venv/lib/python3.12/site-packages --progress-spinner off
+      - run: uv run --directory ../../connectors --group dev pytest -q
+  web:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: followthrough/apps/web
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: followthrough/apps/web/package-lock.json
       - run: npm ci
-        working-directory: frontend
       - run: npm run typecheck
-        working-directory: frontend
+      - run: npm audit
       - run: npm run build
-        working-directory: frontend
         env:
           NEXT_TELEMETRY_DISABLED: '1'
-  integration:
+  production-browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          version: '0.13.7'
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - run: uv sync --frozen --python 3.12
-        working-directory: backend
-      - run: npm ci
-        working-directory: frontend
-      - run: npx playwright install --with-deps chromium
-        working-directory: frontend
-      - name: Start actual local backend
-        run: |
-          (cd backend && RATE_LIMIT_PER_MINUTE=120 uv run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers) > /tmp/before-api.log 2>&1 &
-          python3 - <<'PY'
-          import time, urllib.request
-          for attempt in range(60):
-              try:
-                  urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=1)
-                  break
-              except Exception:
-                  time.sleep(1)
-          else:
-              raise SystemExit('Backend did not become healthy')
-          PY
-      - run: python3 scripts/smoke.py
-      - run: npm run build
-        working-directory: frontend
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-      - run: npm run test:e2e
-        working-directory: frontend
-        env:
-          CI: 'true'
-          NEXT_TELEMETRY_DISABLED: '1'
+          node-version: '24'
+      - run: |
+          printf 'services:\n  api:\n    environment:\n      DEMO_SESSIONS_PER_MINUTE: "60"\n' > /tmp/ft-ci.yaml
+          docker compose -f followthrough/compose.yaml -f /tmp/ft-ci.yaml up --build -d --wait
+      - run: npm ci && npx playwright install --with-deps chromium
+        working-directory: followthrough/apps/web
+      - run: PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e
+        working-directory: followthrough/apps/web
+      - run: python3 followthrough/scripts/smoke.py
+      - if: always()
+        run: docker compose -f followthrough/compose.yaml down
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: browser-test-report
-          path: frontend/playwright-report
+          name: followthrough-browser-report
+          path: followthrough/apps/web/playwright-report

@@ -1,0 +1,94 @@
+{
+  "mode": "DEMO_FIXTURE_REGRESSION",
+  "synthetic": true,
+  "scenario_count": 3,
+  "event_count": 7,
+  "operation_matches": 7,
+  "grounded_events": 7,
+  "predictions": [
+    {
+      "scenario": "payment-api-lifecycle",
+      "step": 1,
+      "expected_operation": "CREATE",
+      "actual_operation": "CREATE",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 1,
+      "latency_ms": 97.51,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "payment-api-lifecycle",
+      "step": 2,
+      "expected_operation": "PATCH",
+      "actual_operation": "PATCH",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 1,
+      "latency_ms": 43.77,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "payment-api-lifecycle",
+      "step": 3,
+      "expected_operation": "LINK_EVIDENCE",
+      "actual_operation": "LINK_EVIDENCE",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 1,
+      "latency_ms": 39.18,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "payment-api-lifecycle",
+      "step": 4,
+      "expected_operation": "PATCH",
+      "actual_operation": "PATCH",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 1,
+      "latency_ms": 35.0,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "payment-api-lifecycle",
+      "step": 5,
+      "expected_operation": "COMPLETE",
+      "actual_operation": "COMPLETE",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 1,
+      "latency_ms": 34.97,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "uncertain-request",
+      "step": 1,
+      "expected_operation": "ASK_CLARIFICATION",
+      "actual_operation": "ASK_CLARIFICATION",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 0,
+      "latency_ms": 62.11,
+      "mode": "DEMO_FIXTURE"
+    },
+    {
+      "scenario": "suggestion-not-commitment",
+      "step": 1,
+      "expected_operation": "NO_OP",
+      "actual_operation": "NO_OP",
+      "operation_match": true,
+      "grounded": true,
+      "task_count": 0,
+      "latency_ms": 56.81,
+      "mode": "DEMO_FIXTURE"
+    }
+  ],
+  "live_llm_benchmark": "NOT_RUN",
+  "baselines": {
+    "B0": "NOT_RUN",
+    "B1": "NOT_RUN",
+    "B2": "NOT_RUN"
+  },
+  "limitations": "Seven exact authored sample events across three scenarios, not independent semantic generalization. Fixture engine uses authored expectations. This verifies durable lifecycle mechanics, not AI extraction accuracy. Real LLM comparisons and120–200case benchmark remain pending credentials and independently labeled dataset."
+}

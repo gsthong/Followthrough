@@ -1,27 +1,34 @@
 # FOLLOWTHROUGH project state
 
-Updated2026-11-26 Asia/Ho_Chi_Minh. Principal owner lead. New product replaces BEFORE pipeline; full265line54,726-byte master spec read. Original source copied verbatim and checksum verified3ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb.
+Updated2026-11-27 Asia/Ho_Chi_Minh. Execution ownerlead. Full265line54,726bytesmaster spec read/copied with SHA2563ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFOREpipeline replaced, recoverableonarchive/before c684bd5. Activebranchfollowthrough (usercheckpointc3def50 existsandtracksprivateorigin/followthrough).
 
-## Reality check / recovery
-Repo /home/hexx/momebeo initially clean master tracking origin/master privateGitHub gsthong/momebeo. BEFORE commitc684bd5 preserved branch archive/before; active branch followthrough. Oldcontainers3000/8000 still running untilcutover; not FOLLOWTHROUGH. No volumes deleted. New product isolated in followthrough/; root entrypoints updated only after runnablethin slice.
-Node26.13.0,uv0.13.7,Docker29.9.3 daemon available; PostgreSQL16 image cached. Python3.12 availableuv. AgentTeams actually present, backend/frontend resumed plus new integrationsteammate.
-All checked environment credentials absent: DATABASE_URL,APP_SECRET,LLM_BASE_URL/KEY/MODEL,SLACK_SIGNING_SECRET/BOT_TOKEN,TRELLO_API_KEY/TOKEN,ASR_API_KEY. Projectdotenv filenames may be inspected but secret values never printed; internalDSH credentials not reused. Missingexternalkeys do not block localpersistentengine/UI/tests.
+## Current verified local product
+- VietnameseNext.jsHub:Today,InboxAI,Tasks/board/dateview,Projects,Meetings/transcriptcapture,Decisions,Integrations,Settings. CookieproxyHttpOnly+SameSite/Secureprod; isolateddemoandprivateexisting-tokenimport.
+- FastAPI+SQLAlchemy+PostgreSQL16.16canonicalUUIDtasks,exactevidence,versions/history,manualfieldlocks,review/reject/undo,anchoreddates,tenantisolation.
+- DurableSQLjobsleasefencing/retry,sourceidempotency,event/worker→proposal→mutation. Transactionaltask/history/outbox. SeparateTrellosinkwriteintentcommittedbeforeI/O,unknown/crashedwrite→reconciliationnotblindcreate,stablemapping+marker.
+- SlackrawHMACtimestampadapter+sharedrealbridgewithchannel/useridentityenrollment,operatorresourcegrant,commands/shortcut/actions. Trelloreadhandshake,authorizedcreate/updateadapter,configuredDonepull. Implemented/testedwithofflinefakeHTTP; liveexternalstatusNOTverified.
+- OperatorprivateworkspaceprovisionrequiresAPP_SECRET>=32andX-Operator-Token. Publicdemo cannotbindglobaltokens; providerresourceuniqueDBbinding.
+- LiveAIcustominputUNAVAILABLE(no keys),manualCRUDworks. Exactcontrolled7event/3scenariosDEMO_FIXTURE,explicitlynotLLM. AudioASR/mic unavailable; transcriptalternativeimplemented.
 
-## Ownership / currenttasks
-- backend-engineer task4 followthrough/apps/api/: SQLAlchemyPostgres,API+domain+LLMprovider,canonical lifecycle,worker/jobs/outbox,tests.
-- frontend-engineer task5 followthrough/apps/web/: Vietnamesehub,secureHttpOnlyproxy,fixtureflow,manualCRUD/review/undo,productionbuild/browserchecks.
-- integrations-engineer task6 followthrough/connectors/: verifiedSlack/TrelloHTTPadapters+bridgefactory,manifest,contracttests.
-- lead owns fixtures,rootinfra/docs,evaluation,integrationandrelease. Contract followthrough/docs/IMPLEMENTATION_CONTRACT.md fixed.
+## Running stack
+`docker compose -f followthrough/compose.yaml ps`: APIhealthy,DBhealthy,worker/sinkrunning,web3100. CurrentAPIimage2e197d673448/webcfed43ae2cde. Hubhttp://127.0.0.1:3100,APIhttp://127.0.0.1:8100/docs,DB5544. Boundloopbackonly. OldBEFORE3000/8000containersstoppedNov27,novolumesdeleted. RootMakefile/README/CI nowtargetFOLLOWTHROUGH,notlegacypipeline.
+Worker/sinkare notHTTPservices; inheritedHTTPhealthcheckcausedinitialup--waitfailure,disabledandrecreated. ActualprocessingverifiedbyHTTPfiveeventsmoke,notunverifiedheartbeat. Localtestquota60via/tmp/followthrough-e2e-quota.yaml override,productiondefault10; restorebasecomposebeforeexternaloperation.
 
-## Gates
-Recon complete. Implementation underway; no FOLLOWTHROUGH app/test/deployment claims yet. P0first: text/transcript→durablesource/job→groundedproposal→canonicaltask→review/history→sameIDupdate/link→outbox. Bothsurfaces share engine/database. DefaultAIwithoutcredentials unavailable forcustominput; exactcontrolledsample scenario explicitlyDEMO_FIXTURE. Manualtasksusableoffline. SQLiteisolatedtestsonly,Postgresrealrun.
+## Actual checks completed
+-58backendtestsPASS(3realPostgres,55isolatedunit/realbridge/fakeadapter),1Starlettedeprecationwarning. PostgreSQLtestworkerstop/restored, nodrops.
+-29connectorofflinecontracttestsPASS3.81s; realSlackrouter/realSlackBridge11testswithinbackendcount.
+-12/12productionDockerPlaywrightPASSdesktop1440/mobile360; oneUUIDall5steps,5evidence/history,review/undo,reject,stale409,crossworkspace404,Origin403,HttpOnlysession/import,customAIabsencehonest.
+-Privateworkspace actualtokenimportchecked synthetic=false againstAPI/web,tokenneverprintedandtestsessionrevoked.
+-ActualHTTP/Postgres/workerlifecycleCREATE/datePATCH/LINK/blockedPATCH/COMPLETEkeepsUUIDandversions1..5,5evidence; replayidempotent,date29Nov,undo.
+-Ruff/typecheck/buildclean,frontendaudit0,exactbackenddependency-audit0knownfindings(localunpublishedpackagesnotonPyPI).
+-Measuredevaluation7/7operationmatches7/7groundedeventsfromexactfixtureprovider; NOTsemanticAIbenchmark/B0B1B2notrun. Resultsfollowthrough/evaluation/.
+-SeparateauditscaughtandfixedSlackJSONactionmismatch,commandfallthrough,remote-writecrashdurability,tenantresourcegrant,pullrevisionbaselineanddelete/reviewlockordering. SeeTEST_REPORTforresiduals.
 
-## External boundaries
-No new public deployment/push/spending/recording authorized by current rebuild request. Previous privateGitHub push was BEFORE; do not silently publish newbranch. LiveLLM/Slack/Trello/ASR and publiccloud require ownerconfiguration/authority. Connectorcode+fakecontracttests notliveintegration. Publicdemo mustisolatetenant/privatecontent. Contestcutoff/currentrules notyetverified.
+## External prerequisites not supplied
+LLM_BASE_URL/KEY/MODEL,Slacksigningsecret/bottokenandworkspaceinstall,Trellosandboxkeys/writeauthorization,ASRprovider,publiccloudaccount/explicitpublicationauthorization. No internalDSHcredentialdiscovery,nomoney/publicdeploy/newpushattempted. PublicURL/liveAI/liveSlack/Trello gates remainOPEN; do notsaywholecontestP0done. OfficialcontestpageHTTP200onlynavigationextracted,supplieddeadline03Decnotindependentlyconfirmed.
 
-## Milestone1 — actual persistence and adapter contracts
-Postgres16.16 livehealthy5544 dedicatedDB; migration0001/0002implemented. Actual API8100started managedleadjob, syntheticdemo session+3persistedtasksverifiedviaHTTP. WorkerstartedthenstoppedforrealPGconcurrencytests (notcurrentlyrunning). APIprocesswillrestartaftersourcehandoff. Backendowner24testsinitialpass (21SQLite/fake+3realPG),expandedtestsunderway. Connectors29offlineHTTP/ASGItests pass, officialdocschecked; no liveSlack/Trelloclaim. Frontendcodepersistedhub/capture/proposals/manualboard,buildpending.
-Lead reservedintegration_bridge.py/outbox_worker.py/trello_routes.py/operator_routes.py+test_integrations_bridge.py byexplicitbackendhandoff. Thesewirepersistentmapping/enrollment/verifiedsignatureadapter/canonicalengine/outbox, publicdemoexternalbindingforbidden, realtenantbootstraprequiresstrongoperatorsecret. Integrationtestsandmainwiringpending. No credentials/costs/publicwritesused.
+## Knownlimits
+Dateparserboundedmai/homnay/DDMM/ISO; ambiguousdatekeptunknown. Lexicalshortlist+modelrelationnotembeddings. Clarificationreview/manualcorrectionnotfullconversation. Ungroundeddecisionstringsnotstored. NoASR/meetingbot. TrelloreadbeforePUTnotatomicCAS; persistentreconciliationneedsoperatorresolution. Publicedgequotas/retention/backups/operatorsecretsrequired. RealLLMbenchmark120–200casesnotbuiltorclaimed. NoMP4recording.
 
-## Next runnable action
-Backendhandoffmain/workerafterscopedtests, leadaddsconnectorlocaldependency+routes/sinkworkerhook, runmigrationrestartAPI+workerandactualHTTPcanonicalsmoke. Frontendbuildthenrealbrowserjourney. Finalcheckpointupdatesactualresults,notplans.
+## Next runnable task
+Reviewedcurrent-productsourcepackage+actualA4guide/10slidepitchdraft/screenshots/storyboardgenerated; nolegacyBEFOREpipelineassetsincluded. Fail-closedsecret scan/ZIPintegrityandlocalcheckpointverifiedafterfinaldocs. Then ownermustconfigureactualLLMsecurelyandprovideauthorizedSlack/Trellosandbox/cloudtarget. Runlivecustominput,oneactualSlackmessageandTrellocreate/update/pull,thenverifypublicHTTPSURLbeforecontest-readyclaim. No optionalnewfeatureworkneededtofakeexternalcompletion.

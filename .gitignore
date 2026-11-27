@@ -20,3 +20,5 @@ coverage/
 artifacts/
 submission/*.zip
 submission/*.mp4
+followthrough/submission/*.zip
+followthrough/submission/*.mp4

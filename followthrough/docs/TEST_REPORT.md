@@ -1,23 +1,38 @@
-# FOLLOWTHROUGH observed test report
+# FOLLOWTHROUGH observed verification — 2026-11-27
 
-Updated2026-11-26. BEFORE testresultsarelegacyandnotcounted.
+BEFORE results are legacy and not counted. No live model, Slack install, Trello sandbox write or public deployment is claimed.
 
-## Observed commands
-- Fullauthoritativespec265linesread, SHA256verified3ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb.
-- DedicatedPostgres16.16 `docker compose up -d --wait db` passed; SQL SELECTcurrent_database/version verifiedDBfollowthrough. No existingvolumesdeleted.
-- Backend `uv sync --python3.12`, real`python -m app.migrate` migration0001verified; authenticated actualHTTPdemo sessionreturnedtoken+syntheticworkspace and3storedtasks. No modelrequest.
-- Backendowner initialactual24tests passed (21isolatedSQLite/inprocess/fakeprovider+3realPostgresconcurrency),1Starlettedeprecationwarning. Expandedgrounding/tenant/enginechecksunderway; not finalcount.
-- Connectors `uv run --python3.12 --group dev pytest -q`:29passed, compile/importclean. FakeHTTP/ASGIonly; officialSlack/TrellodocsGETchecked, no signedSlackliveevent/noactualTrellowrite.
+## Actual results
+| Command/check | Observed result | Scope |
+|---|---|---|
+| API `TEST_DATABASE_URL=... uv run pytest -q` | **58 passed**,1deprecation warning,7.93s | Includes3realPostgres tests;55isolatedunit/inprocess/faketransport tests. Worker stopped for global-queue concurrency tests then restored. |
+| API Ruff check/format | PASS | Actual current app/tests, not merelyplanned. |
+| Connectors `uv run --group dev pytest -q` | **29 passed**,3.81s | Offline fakeHTTP/ASGI contracts, not liveSlack/Trello. |
+| Lead production `PLAYWRIGHT_BASE_URL=http://127.0.0.1:3100 npm run test:e2e` | **12/12 passed** | Actual DockerAPI/Postgres/worker/Nextweb, desktop1440/mobile360. FixtureAI explicitlyDEMO_FIXTURE. |
+| Real HTTP lifecycle smoke | PASS | FiveeventsoneUUID,versions1..5,5evidence;date29Nov,blocked→reviewedcomplete,replayidempotency,otherworkspace404,stale409andundo. |
+| True private workspace import check | PASS | Directlycreatedemptyprivateverificationtenant,testsession5min;actualwebvalidatedtokenviaAPI,synthetic=false,HttpOnlycookie,tokenabsentresponse;sessionrevokedaftertest. Not externalSSO. |
+| Dockerbuild/currentAPI2e197d673448 + webcfed43ae2cde | PASS | Nonrootruntime,Postgresmigrations0001/0002/0003, APIhealthy. Worker/sink are nonHTTPservices with inheritedHTTPhealthcheckdisabled. |
+| `docker compose up -d --wait` | PASS afterfix | Original failedwait caused worker/sink inheritingAPIlocalhost8100healthcheck, corrected/recreated. Workerprocessingprovenbyactualsmoke, notfakeheartbeat. |
+| Frontendtypecheck/build/npm audit | PASS,0knownvulnerabilities | Owneractualbuild andleadDockerbuild; auditregistrycoverageonly. |
+| Exact installed backend pip-audit | PASS,0knownvulnerabilities | Localunpublishedproject/packages skippedbyPyPI; no suppressions. |
+| Measuredsamplelifecycleevaluation |7/7expectedoperations,7/7groundedevents | Only7exactauthoredfixtureevents/3scenarios. NOTAIaccuracy/notindependentbenchmark, B0/B1/B2notrun. |
 
-## Tests pending
-- Fullcanonical5stepactualHTTPdurableworker acceptance, oneUUID/lifecycle/evidence/replay/stale/undo.
-- Fullfrontendproductiontypecheck/build anddesktop/mobilebrowserflow.
-- IntegratedSlackbridgeandTrellooutboxworkerDBtests, credentialflowandpublicdemocannotbindoperatorcredentials.
-- Provider/liveAI: blockedconfiguration; no customfakeAIclaim.
-- Slack/Trello sandboxliveinstall/create/update/pull: blockedcredentialsandpermission.
-- Publiccloud/independentbrowsernetworkURL: notdeployed.
-- ASRrecording: no providerconfig, transcriptalternativeonly.
-- Benchmarkpipeline notrunyet; fixtures authoredindependently, no inventedmetrics.
+## Integration audit repairs verified
+- RealSlackrouter+realDBbridge tests11passed: generatedBlockKitJSONpayloadnowparsedproperlywithUUID/version, accept/rejectsamecanonicalproposal; mine/todayfiltersandhelp/synchonestroute. No realSlackAPI event consumed.
+- Removalpending/retry/running tests scrubsource/evidence,rejectpendingproposal,fencejob; removed/unavailableevidencecannotauthorizeaccept. Workspace-firstlockorder now used forHTTP/Slackreview,deletionandworkerfinalization; SQLite tests do notprovedeploymentdeadlockabsence.
+- Sinkrecovery tests6cases plus4existingoutboxtests pass: writeintent/lease committedbeforeawait, separateDBsessionobservesrunning; simulatedBaseExceptioncrashthenexpiredleasebecomesreconciliation; latercanonicalversioncannotblindretrycreate; idle/read-onlytenantdoesnotstarveanothereligibleconnection.
+- Trellopullhumanedit retainslast-syncedrevision/description; no read-only'blessing'ofremotechangesbeforelaterwrite. ProviderhasnoatomicCAS; read-before-PUTrace remainsdisclosed.
+- Publicdemo cannotbindoperatorglobalcredentials. Privateconnectorconnectrequiresoperatorresourcegrantandverifiedreadhandshake; provider+externalresourceglobaluniquenessmigrationpreventsconcurrentcross-tenantclaims.
 
-## Known operational caveats
-Currentonlydemo sessions; realworkspaceoperatorbootstrap beingadded. Publicsyntheticdemo must notbindglobalprovidercredentials. PerprocessquotasneedpublicedgeprotectionandstrongAPP_SECRET. RemoteTrelloAPIread-before-writecannotprovideatomicCAS; adapterreportsconflictsbutremainingraceexists. Unknownremotecreate outcome remainsreconciliation, neverblindcreateagain. FixturemodecontrolledexplicitDEMO_FIXTURE, notrealLLM.
+## Initial failures not hidden
+- FirstUIrun optionalmissingroutes404, resolvedbydeployingcompletebackend; finalfrontenddoesnotmaskmissingAPIasemptydata.
+- Initialfullbrowserquota429 under10sessions/min: test-onlyboundedoverride60used; productiondefault10retained.
+- Initialsinkasyncpytestwithoutplugin failed2tests; switchedstdlibasyncio.run, no dependencyneeded.
+- IntegratedSlackgeneratedbuttons usedJSONbutbridgetreatedvalueasUUID; fixedandrealbridgecontracttestsnowpass.
+- Initialworker/sinkinheritedHTTPhealthcheckunhealthy; productionComposecorrected,no false healthyclaimfromprocessonly.
+
+## Release artifacts
+Generated actual one-page A4guide and10-slidepitchdraft from currentproduct results, plus actualHub/mobile screenshots and honest video storyboard (notMP4). Explicit111-fileFOLLOWTHROUGH-only source manifest excludes legacyBEFOREassets, dotenv, dependencies/buildcaches/privateDB. Gitleaks scan ofexact staged release bytes returned0findings; ZIPintegrity verified. No publicationperformed. CIentrypointsreplacedwithnewPostgres/backend/browsergates; no remoteCIexecutionclaimed.
+
+## Remaining external and product limitations
+NoLLMkeys/model/baseURL; customAIreturns503honestly, manualCRUDworks. Fixedfixturemodeonlyexactsyntheticinput, neverarbitrarycustomtext. No liveSlackworkspaceorTrellotokenwrite/actualpublicURL. AudioASR/recording/meetingbot unavailable; transcriptpaste/importsupported. Semanticretrievallexicalshortlist+LLMrelation, noembeddingsclaim. Clarificationcurrentlyreview/manualcorrectionflow, notfullclarificationconversation. Modeldecisionstringsnotstoredwithoutgrounding; decisionsmayempty. Real120–200caseLLMbenchmarkandbaselinesnotrun, noreal-worldgeneralization/time-savingsclaim. CIupdatedlocallybutnoremoteCIsuccessclaimed. SourcepackageandPDFdraftsnotcontestsubmission; MP4notrecorded.

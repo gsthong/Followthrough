@@ -1,21 +1,20 @@
-# FOLLOWTHROUGH capability truth table
+# FOLLOWTHROUGH capability truth table —2026-11-27
 
-Updated2026-11-26. Status codes: planned / implementing / implemented-unverified / simulated / live-verified / blocked. No percentage completion claims. BEFORE results do not apply.
-
-| Capability | Status | Evidence / nextgate |
+| Capability | Actual status | Evidence / remaininggate |
 |---|---|---|
-| PostgreSQLpersistentDB | live-verified locally | DedicatedPostgres16.16 port5544 healthy, migration0001initial ran |
-| Authenticatedisolateddemosession | live-verified locally | ActualHTTP201token+syntheticworkspace,3persistedtasksread; notSSOorcloud |
-| ManualCRUD/version/undo | implementing | Sourcepersisted; comprehensiveHTTP/browserchecks pending |
-| Vietnamesewebhub | implementing | Frontendownerbuilding separateproduct,notBEFOREUI |
-| Canonicalsource/jobs/history/outbox | implementing | Durablemodelsbeingwritten, actualworkerchainpending |
-| CommitmentlifecycleLLM | blocked external/live | NoLLMkey/model/baseURL; adapterimplementationunderway; custominputmusthonestlyunavailable |
-| Exactcontrolledsamples | simulated | SharedfictionalfixturesexplicitDEMO_FIXTURE; notliveAI/Slack/Trello |
-| SlackEvents/shortcut | implementing | Signedadapter+bridgefactoryowner; realinstall/eventblockedtoken/signingsecret/workspacepermission |
-| Trellooutbound/pull | implementing | Contractadapterowner; realcreate/updateblockedkeys+sandboxwriteauthorization |
-| Transcriptpaste/import | implementing | Doesnotimplylivecapturedmeeting |
-| ASR/microphone | blocked | NoASRconfig/recordingconsent; transcriptalternativescopeP0 |
-| GoogleMeet/Discord/Calendar | plannedP1 | Notconnected/verified; noautojoinclaims |
-| Benchmarks | planned | Frozenfixturesnotpredictions, metricsgeneratedonlyafteractualrunner |
-| Publicdeployment | blocked | Needsownercloudaccount/explicitauthorization/HTTPSstableURL, nolocalurlaspublic |
-| Contestofficialrulesverification | incomplete | OfficialtopicHTTP200buttextonlynavigation,title; supplieddeadlineassumption |
+| CanonicalPostgreSQLtasks/sessionauth | verifiedlocally | RealDBmigrations,58backendtests includes3PG,actualHTTP |
+| VietnameseHubmanualCRUD/review/undo | verifiedlocally | ProductionDocker12browserchecks desktop/mobile |
+| Sharedweb/Slackcanonicalengine | implemented + offlinebridgeverified |11realrouter+realbridgeDBtests; actualSlackinstallNOTRUN |
+| Exactsamplecommitmentlifecycle | simulatedextractor,realDBprocessing |5eventsoneUUID/5sourceevidence,DEMO_FIXTUREexplicit |
+| CustomLLMextraction | implemented-unverified,externalblocked | NoLLMproviderkeys;503AI_UNAVAILABLEhonest |
+| Durablejobs/outbox/crashfence | implemented/testedlocally | RealPGclaims andfakeadaptercrash/recoverytests |
+| SlackEvents/shortcut/commands | implemented/offlineverified | Signedrequest+actualbridge tests,realworkspaceeventnotverified |
+| Trellocreate/update/reconcile | implemented/offlineverified |29connectorcontracts,DBsinktests,actualcardnotcreated |
+| TrelloDonepull | implemented/fakeverified | Configuredrule/provenance/baselineretention; noremotewebhookclaim |
+| Privateworkspaceimport | verifiedlocally | TrueprivateDBtenant→APIvalidation→webHttpOnlycookie |
+| Transcripttextimport | verifiedlocally | txt/md/vtt/srt review, noASR/livecapturerhetoric |
+| ASR/audio/mic/Meetbot | unavailable/planned | No provider/recordingauthorization; transcriptalternative |
+| DecisionsadvancedQ&A/Meet/Calendar | partial/planned | Decisionsstore rejectsungroundedmodelstrings,nonefake |
+| Benchmark |7eventfixture-regressiononly | Not120–200realLLMbenchmark; baselinesNOTRUN |
+| Publicclouddeployment | blocked external | Needowneraccount/authority, noactualpublicURL |
+| Sourcepackage/draftPDF | localdeliverable | Notpublicdeploymentorcontestsubmission; guideURLpending |

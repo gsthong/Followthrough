@@ -393,8 +393,10 @@ def proposals(context=Depends(current), db=Depends(get_db)):
 def proposal_accept(
     proposal_id: str, body: AcceptInput, context=Depends(current), db=Depends(get_db)
 ):
+    from app.db import Workspace
     from app.engine import accept_proposal
 
+    db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
     task = accept_proposal(
         db,
@@ -408,6 +410,9 @@ def proposal_accept(
 
 @app.post("/v1/proposals/{proposal_id}/reject")
 def proposal_reject(proposal_id: str, context=Depends(current), db=Depends(get_db)):
+    from app.db import Workspace
+
+    db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
     if proposal.status != "pending":
         raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")

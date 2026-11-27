@@ -76,6 +76,14 @@ def run_once(session_factory=SessionLocal, extractor=None):
                 )
             )
         with session_factory() as db:
+            from app.db import Workspace
+
+            observed_job = db.get(Job, job_id)
+            if observed_job is None:
+                return True
+            db.scalar(
+                select(Workspace).where(Workspace.id == observed_job.workspace_id).with_for_update()
+            )
             job = db.scalar(
                 select(Job)
                 .where(Job.id == job_id, Job.state == "running", Job.lease_token == lease_token)
@@ -99,6 +107,14 @@ def run_once(session_factory=SessionLocal, extractor=None):
             db.commit()
     except Exception as exc:
         with session_factory() as db:
+            from app.db import Workspace
+
+            observed_job = db.get(Job, job_id)
+            if observed_job is None:
+                return True
+            db.scalar(
+                select(Workspace).where(Workspace.id == observed_job.workspace_id).with_for_update()
+            )
             job = db.scalar(
                 select(Job)
                 .where(Job.id == job_id, Job.state == "running", Job.lease_token == lease_token)

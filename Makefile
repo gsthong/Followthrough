@@ -1,26 +1,8 @@
-.PHONY: install dev test build evaluate smoke package
-
-install:
-	cd backend && uv sync --python 3.12
-	cd frontend && npm ci
-
-dev:
-	python3 scripts/dev.py
-
-test:
-	python3 -m unittest discover -s scripts -p 'test_*.py' -v
-	cd backend && uv run pytest -q
-	cd backend && uv run ruff check app tests
-	cd frontend && npm run typecheck
-
-build:
-	cd frontend && npm run build
-
-evaluate:
-	cd backend && uv run python ../scripts/evaluate.py
-
-smoke:
-	python3 scripts/smoke.py
-
+# Active product FOLLOWTHROUGH. BEFORE recovery: git switch archive/before.
+.PHONY: install dev db migrate test build smoke seed benchmark package
+install dev db migrate test build smoke seed:
+	$(MAKE) -C followthrough $@
+benchmark:
+	cd followthrough/apps/api && uv run python ../../scripts/evaluate.py
 package:
-	python3 scripts/package_submission.py
+	python3 followthrough/scripts/package_source.py
