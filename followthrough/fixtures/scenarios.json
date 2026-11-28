@@ -29,5 +29,18 @@
     "steps": [
       {"text": "Hay là đổi backend sang MongoDB? Mình mới nêu ý tưởng thôi, nhóm chưa chốt làm.", "actor_alias": "An", "source_type": "meeting", "occurred_at": "2026-11-26T05:00:00Z", "expected_operation": "NO_OP", "fixture": {"operation": "NO_OP", "title": "Đề xuất MongoDB chưa chốt", "owner_alias": null, "deadline_raw": null, "due_date": null, "quote": "Hay là đổi backend sang MongoDB?", "patch": {}}}
     ]
+  },
+  {
+    "id": "fintech-qr-settlement-incident",
+    "title": "Vận hành Fintech: Xử lý sự cố lệch đối soát VietQR",
+    "description": "Kịch bản vận hành ví điện tử hư cấu: giao việc vá lỗi đối soát QR trong họp ca trực, dời hạn khi chờ log ngân hàng, CSKH nhắc tiến độ, bị chặn do chờ quy tắc bảo mật và hoàn tất. Giữ nguyên một định danh cam kết duy nhất (DEMO_FIXTURE).",
+    "synthetic": true,
+    "steps": [
+      {"text": "Bảo: An kiểm tra và vá lỗi chậm đối soát thanh toán VietQR ca tối trước 28/11 nhé.\nAn: Mình nhận việc vá lỗi chậm đối soát thanh toán VietQR ca tối, hạn 28/11.", "actor_alias": "Bảo", "source_type": "meeting", "occurred_at": "2026-11-26T06:00:00Z", "expected_operation": "CREATE", "fixture": {"operation": "CREATE", "title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối", "owner_alias": "An", "deadline_raw": "28/11", "due_date": "2026-11-28", "quote": "An kiểm tra và vá lỗi chậm đối soát thanh toán VietQR ca tối trước 28/11 nhé.", "patch": {}}},
+      {"text": "Bảo: Việc vá lỗi chậm đối soát thanh toán VietQR ca tối dời hạn sang 29/11 để đối chiếu thêm biên nhận hoàn tiền nhé.", "actor_alias": "Bảo", "source_type": "manual", "occurred_at": "2026-11-27T06:00:00Z", "expected_operation": "PATCH", "fixture": {"operation": "PATCH", "title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối", "owner_alias": null, "deadline_raw": "29/11", "due_date": "2026-11-29", "quote": "Việc vá lỗi chậm đối soát thanh toán VietQR ca tối dời hạn sang 29/11 để đối chiếu thêm biên nhận hoàn tiền nhé.", "patch": {"due_date": "2026-11-29"}}},
+      {"text": "Bảo: Nhắc lại đầu việc vá lỗi chậm đối soát thanh toán VietQR ca tối của An để đội CSKH trả lời các giao dịch treo.", "actor_alias": "Bảo", "source_type": "manual", "occurred_at": "2026-11-27T07:30:00Z", "expected_operation": "LINK_EVIDENCE", "fixture": {"operation": "LINK_EVIDENCE", "title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối", "owner_alias": null, "deadline_raw": null, "due_date": null, "quote": "Nhắc lại đầu việc vá lỗi chậm đối soát thanh toán VietQR ca tối của An để đội CSKH trả lời các giao dịch treo.", "patch": {}}},
+      {"text": "An: Đầu việc vá lỗi chậm đối soát thanh toán VietQR ca tối đang bị chặn vì chờ Tuấn cấp mẫu log webhook từ cổng ngân hàng.", "actor_alias": "An", "source_type": "manual", "occurred_at": "2026-11-28T06:00:00Z", "expected_operation": "PATCH", "fixture": {"operation": "PATCH", "title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối", "owner_alias": null, "deadline_raw": null, "due_date": null, "quote": "Đầu việc vá lỗi chậm đối soát thanh toán VietQR ca tối đang bị chặn vì chờ Tuấn cấp mẫu log webhook từ cổng ngân hàng.", "patch": {"status": "blocked"}}},
+      {"text": "An: Đã đối chiếu xong log webhook và hoàn tất vá lỗi chậm đối soát thanh toán VietQR ca tối. Toàn bộ giao dịch treo đã khớp sổ.", "actor_alias": "An", "source_type": "manual", "occurred_at": "2026-11-29T06:00:00Z", "expected_operation": "COMPLETE", "fixture": {"operation": "COMPLETE", "title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối", "owner_alias": null, "deadline_raw": null, "due_date": null, "quote": "Đã đối chiếu xong log webhook và hoàn tất vá lỗi chậm đối soát thanh toán VietQR ca tối.", "patch": {"status": "done"}}}
+    ]
   }
 ]

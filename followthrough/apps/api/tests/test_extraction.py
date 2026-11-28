@@ -17,6 +17,11 @@ from app.schemas import Extraction, IngestInput
     [
         ("mai", "2026-11-27"),
         ("ngày mai", "2026-11-27"),
+        ("ngày mốt", "2026-11-28"),
+        ("ngày kia", "2026-11-28"),
+        ("3 ngày nữa", "2026-11-29"),
+        ("thứ sáu", "2026-11-27"),
+        ("chủ nhật này", "2026-11-29"),
         ("28/11", "2026-11-28"),
         ("trước 28/11", "2026-11-28"),
         ("trước ngày 30/11/2026", "2026-11-30"),
@@ -111,3 +116,20 @@ def test_unsupported_enums_rejected():
                 ]
             }
         )
+
+
+def test_trivial_chitchat_short_circuits_without_provider_call(configured):
+    chitchat = SimpleNamespace(
+        id="source-ack",
+        text="Ok cảm ơn bạn nhé!",
+        actor_id=None,
+        occurred_at=datetime(2026, 11, 26, tzinfo=UTC),
+        timezone="Asia/Ho_Chi_Minh",
+        project_id="p1",
+    )
+
+    def forbidden(request):
+        raise AssertionError("Trivial ack must not invoke external LLM")
+
+    result = extract_live(chitchat, [], [], transport=httpx.MockTransport(forbidden))
+    assert result == Extraction(items=[], decisions=[], ignored=1)

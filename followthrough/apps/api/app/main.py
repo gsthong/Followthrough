@@ -19,7 +19,7 @@ from app.assistant import router as assistant_router
 from app.audio import router as audio_router
 from app.auth import create_demo, current, session_payload
 from app.config import settings
-from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, Task, get_db
+from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, SourceEvent, Task, get_db
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
 from app.operator_routes import router as operator_router
@@ -35,6 +35,7 @@ from app.serialize import (
     evidence_json,
     job_json,
     proposal_json,
+    source_event_json,
     task_detail,
     task_json,
     workspace_json,
@@ -372,6 +373,26 @@ def ingest(body: IngestInput, context=Depends(current), db=Depends(get_db)):
 @app.get("/v1/jobs/{job_id}")
 def job_get(job_id: str, context=Depends(current), db=Depends(get_db)):
     return job_json(scoped(db, Job, job_id, context["workspace"].id))
+
+
+@app.get("/v1/sources")
+def sources_list(
+    project_id: str | None = None,
+    context=Depends(current),
+    db=Depends(get_db),
+):
+    query = select(SourceEvent).where(SourceEvent.workspace_id == context["workspace"].id)
+    if project_id:
+        scoped(db, Project, project_id, context["workspace"].id)
+        query = query.where(SourceEvent.project_id == project_id)
+    rows = db.scalars(query.order_by(SourceEvent.occurred_at.asc(), SourceEvent.received_at.asc()).limit(100)).all()
+    return {
+        "items": [
+            source_event_json(db, row)
+            for row in rows
+            if not row.data.get("removed")
+        ]
+    }
 
 
 @app.post("/v1/jobs/{job_id}/retry")

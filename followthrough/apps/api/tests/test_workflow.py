@@ -90,6 +90,12 @@ def test_fixture_lifecycle_one_canonical_id_with_evidence_history(client, databa
     assert len(detail["evidence"]) == 5
     assert len(detail["history"]) == 5
     assert len(client.get("/v1/tasks").json()["items"]) == 4
+    sources_resp = client.get("/v1/sources", params={"project_id": payload["project"]["id"]})
+    assert sources_resp.status_code == 200
+    sources_items = sources_resp.json()["items"]
+    assert len(sources_items) == 5
+    assert all(item["job"]["state"] == "succeeded" for item in sources_items)
+    assert all(len(item["evidence"]) >= 1 for item in sources_items)
     undo = client.post(f"/v1/tasks/{task_id}/undo", json={"expected_version": detail["version"]})
     assert undo.status_code == 200
     assert undo.json()["status"] == "blocked"

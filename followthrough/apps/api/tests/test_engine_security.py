@@ -162,3 +162,56 @@ def test_cross_workspace_owner_not_assignable(context):
             "manual:test",
             manual=True,
         )
+
+
+def test_deterministic_quote_span_repair_rescues_off_by_n_offsets(context):
+    db, payload, source = context
+    # Simulate an LLM that extracted an exact substring quote but miscounted start/end indices by +5
+    exact_quote = "xác nhận hoàn thành tài liệu."
+    true_start = source.text.find(exact_quote)
+    assert true_start > 0
+    item = Candidate(
+        operation="CREATE",
+        title="Tài liệu đã neo lại tọa độ",
+        owner_ref=payload["person"]["id"],
+        evidence=[
+            GroundedQuote(
+                source_event_id=source.id,
+                quote=exact_quote,
+                start=true_start + 5,
+                end=true_start + len(exact_quote) + 5,
+            )
+        ],
+        acceptance_state="explicit",
+    )
+    result = process_extraction(db, source, Extraction(items=[item]))
+    assert result["ignored"] == 0
+    assert len(result["task_ids"]) == 1
+    from app.db import Evidence
+
+    saved_ev = db.scalar(select(Evidence).where(Evidence.source_event_id == source.id))
+    assert saved_ev.char_start == true_start
+    assert saved_ev.char_end == true_start + len(exact_quote)
+    assert source.text[saved_ev.char_start : saved_ev.char_end] == exact_quote
+
+
+def test_asymmetric_candidates_ranks_matching_task_first_in_long_transcript(context):
+    from app.engine import candidates
+    from app.workflow import create_task
+
+    db, payload, source = context
+    target = create_task(
+        db,
+        payload["workspace"]["id"],
+        payload["project"]["id"],
+        {"title": "Vá lỗi chậm đối soát thanh toán VietQR ca tối"},
+        "manual:test",
+    )
+    db.flush()
+    source.text = (
+        "Biên bản họp giao ban dài: "
+        + ("Thảo luận chung về quy trình vận hành hệ thống. " * 25)
+        + "An nhận xử lý việc vá lỗi chậm đối soát thanh toán VietQR ca tối trước ngày mai."
+    )
+    ranked = candidates(db, source)
+    assert ranked[0].id == target.id

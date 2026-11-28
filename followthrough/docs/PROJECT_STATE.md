@@ -1,6 +1,29 @@
 # FOLLOWTHROUGH project state
 
-Updated2026-11-27 Asia/Ho_Chi_Minh. Execution ownerlead. Full265line54,726bytesmaster spec read/copied with SHA2563ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFOREpipeline replaced, recoverableonarchive/before c684bd5. Activebranchfollowthrough (usercheckpointc3def50 existsandtracksprivateorigin/followthrough).
+Updated 2026-11-28 Asia/Ho_Chi_Minh. Execution owner lead. Full 265 line 54,726 bytes master spec read/copied with SHA256 3ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFORE pipeline replaced, recoverable on archive/before c684bd5. Active branch `nth` (branched from `origin/followthrough` `b71cb86`; local UI exploration preserved on `design/human-ui` `1ecf632`).
+
+## Continuation round 9 — Engineering upgrades on branch `nth` (Backend reliability, latency, candidate shortlisting, stored conversation stream & trust UX)
+- **Upgrade 1 (Deterministic Quote Span Anchor Repair & Vietnamese Relative Dates):**
+  - Added `_repair_quote_span()` in `followthrough/apps/api/app/engine.py`: rescues off-by-N LLM character offsets or whitespace boundary drift while strictly enforcing `source.text[start:end] == quote` and rejecting ambiguous repeated quotes or tampered text.
+  - Expanded `resolve_date()` in `followthrough/apps/api/app/extraction.py` to deterministically resolve `"ngày mốt"`, `"ngày kia"`, `"hôm qua"`, `"X ngày nữa/tới"`, and Vietnamese weekdays `"thứ hai..chủ nhật (này/tới/tuần tới)"` relative to `source.occurred_at` in `Asia/Ho_Chi_Minh`, while keeping ambiguous phrases (`"cuối tuần"`) unknown.
+- **Upgrade 2 (Latency & Connection Pooling):**
+  - Added 0ms trivial chitchat pre-filter `is_trivial_chitchat()` in `followthrough/apps/api/app/extraction.py` to short-circuit pure acknowledgements (`"Ok cảm ơn bạn nhé!"`, `"Đã nhận ạ"`) without invoking external LLM endpoints.
+  - Added shared connection-pooled `httpx.Client` (`_http_client()`) and tightened `max_tokens` from `5000` to `1200`.
+- **Upgrade 3 (Asymmetric Vietnamese Candidate Shortlisting):**
+  - Replaced naive full-string `SequenceMatcher` in `candidates()` (`followthrough/apps/api/app/engine.py`) with `_candidate_score()` using asymmetric title token recall (accented + folded Vietnamese) plus owner/actor context and recency bonuses so tasks rank accurately inside long multi-topic meeting transcripts.
+- **Upgrade 4 (Persisted Conversation Stream API & Capture UX):**
+  - Added `GET /v1/sources` (`followthrough/apps/api/app/main.py` & `serialize.py`) returning workspace/project-scoped `SourceEvent` items with linked `Job` status and exact `Evidence` character spans (`char_start..char_end`).
+  - Upgraded `followthrough/apps/web/src/app/capture/page.tsx` with the live persisted conversation stream panel (`02 · Luồng hội thoại đã lưu`), inline `<mark>` highlighting of extracted character spans, 1-click speaker pills (`Người nói nhanh`), automatic speaker prefix detection (`Tên: ...`), and 1-click sequential scenario auto-runner (`Chạy liên tiếp cả kịch bản`).
+  - Upgraded `followthrough/apps/web/src/components/audio-capture.tsx` with an optional browser-native Vietnamese Web Speech API (`vi-VN`) dictation button (`Đọc giọng nói trình duyệt (vi-VN)`) while keeping existing `ASR_UNAVAILABLE` controls and consent gates intact.
+- **Upgrade 5 (5-Stage Evidence Gate UI & Fintech VietQR Scenario):**
+  - Upgraded `followthrough/apps/web/src/app/inbox/page.tsx` and `followthrough/apps/web/src/components/task-detail.tsx` with the 5-stage deterministic gate indicator (`1. READ → 2. PROVE → 3. ACT → 4. VERIFY → 5. WRITE`), Vietnamese reason code chips, manual lock indicators (`Khóa thủ công`), and exact `[char_start..char_end]` badges.
+  - Added 5-step Fintech operations scenario `fintech-qr-settlement-incident` (*"Vận hành Fintech: Xử lý sự cố lệch đối soát VietQR"*) in `followthrough/fixtures/scenarios.json`.
+- **Actual Verification Commands & Results on `nth`:**
+  - Backend & Connectors test suite with real PostgreSQL (`TEST_DATABASE_URL="postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough"`): `python -m pytest followthrough/apps/api/tests followthrough/connectors/tests -q` -> **118 passed, 1 warning in 11.42s**; `python -m ruff check followthrough/apps/api/app followthrough/apps/api/tests` -> **All checks passed!**.
+  - Frontend typecheck & production build: `npm run typecheck && npm run build` in `followthrough/apps/web` -> **PASS (0 errors, 0 vulnerabilities, 12 routes compiled)**.
+  - Real Docker stack rebuild & E2E verification (`docker compose -f followthrough/compose.yaml up -d --build`):
+    - Live 5-step `fintech-qr-settlement-incident` HTTP/Worker/Postgres smoke test -> **PASS** (`canonical_id=1f1a9c8c-0a15-4a61-8bfc-2b6ab28e999e`, `version=5`, `due_date=2026-11-29`, `status=done`, `total_sources=5`, `evidence=5`).
+    - Playwright E2E browser checks against running Docker stack (`http://127.0.0.1:3100`): `tests/hub.spec.ts` (5/5 desktop + mobile responsive route check), `tests/audio.spec.ts` (2/2 desktop), `tests/assistant.spec.ts` (3/3 desktop), `tests/session-import.spec.ts` (1/1 desktop) -> **12/12 PASS**.
 
 ## Product-intelligence phase — user authorized live provider and periodic private pushes
 2026-11-27 user supplied local OpenAI-compatible provider/model and authorized use. Key stored only ignoredfollowthrough/.env0600, never inGit/frontend/docs; user warned chat-exposedkeyshouldrotate. Actualmodelcatalog200/modelpresent. json_schema extractiontimedout30s twice; json_object empiricallyworks19–31s. Addedexplicit LLM_OUTPUT_MODE andbounded75s inference/longerjoblease. Dockerbridge→hostTCPtimedout; Linuxlocal-only hostnetworkoverride fixes route withoutfirewall/publicexposure. API/webbindloopback.

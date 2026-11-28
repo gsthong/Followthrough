@@ -2,7 +2,7 @@
 
 from sqlalchemy import select
 
-from app.db import Dependency, Evidence, Person, SourceEvent, TaskEvent, TaskEvidence
+from app.db import Dependency, Evidence, Job, Person, SourceEvent, TaskEvent, TaskEvidence
 
 
 def workspace_json(workspace):
@@ -126,3 +126,44 @@ def proposal_json(db, proposal):
 
 def job_json(job):
     return {k: getattr(job, k) for k in ("id", "state", "attempts", "error", "result")}
+
+
+def source_event_json(db, source: SourceEvent):
+    actor = db.get(Person, source.actor_id) if source.actor_id else None
+    job = db.scalar(
+        select(Job).where(Job.source_event_id == source.id, Job.workspace_id == source.workspace_id)
+    )
+    evidences = db.scalars(
+        select(Evidence)
+        .where(
+            Evidence.source_event_id == source.id,
+            Evidence.workspace_id == source.workspace_id,
+            Evidence.unavailable.is_(False),
+        )
+        .order_by(Evidence.char_start)
+    ).all()
+    return {
+        "id": source.id,
+        "project_id": source.project_id,
+        "provider": source.provider,
+        "kind": source.kind,
+        "actor_id": source.actor_id,
+        "actor_name": actor.display_name
+        if actor and actor.workspace_id == source.workspace_id
+        else None,
+        "occurred_at": source.occurred_at,
+        "received_at": source.received_at,
+        "timezone": source.timezone,
+        "text": "" if source.data.get("removed") else source.text,
+        "fixture_mode": bool(source.data.get("fixture_mode")),
+        "job": job_json(job) if job else None,
+        "evidence": [
+            {
+                "id": e.id,
+                "quote": e.quote,
+                "char_start": e.char_start,
+                "char_end": e.char_end,
+            }
+            for e in evidences
+        ],
+    }

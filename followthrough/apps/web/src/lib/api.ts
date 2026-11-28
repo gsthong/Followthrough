@@ -12,6 +12,7 @@ export type Scenario = { id: string; title: string; description: string; steps: 
 export type Job = { id: string; state: string; attempts: number; error: string | null; result: { proposal_ids: string[]; task_ids: string[]; ignored: number; model_status: string } | null };
 export type Ready = { database: boolean; llm_configured: boolean; model_status: string; worker: string };
 export type Decision = { id: string; statement: string; evidence: Evidence[]; created_at: string };
+export type SourceItem = { id: string; project_id: string; provider: string; kind: string; actor_id: string | null; actor_name: string | null; occurred_at: string; received_at: string; timezone: string; text: string; fixture_mode: boolean; job: Job | null; evidence: { id: string; quote: string; char_start: number; char_end: number }[] };
 export type Brief = { due_today: Task[]; overdue: Task[]; waiting: Task[]; needs_review: number; summary: string };
 export class ApiError extends Error { constructor(public code: string, message: string, public status: number) { super(message); } }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
