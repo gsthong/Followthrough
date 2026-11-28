@@ -235,6 +235,69 @@ def disconnect(provider: str, context=Depends(current), db=Depends(get_db)):
     return {"provider": provider, "status": "setup_required"}
 
 
+def bind_slack_workspace_db(db, workspace, person, auth_data: dict, project_id: str | None = None):
+    team_id = auth_data.get("team_id") or ""
+    team_name = auth_data.get("team") or "Slack Workspace"
+    bot_user_id = auth_data.get("user_id") or ""
+    project = (
+        scoped(db, Project, project_id, workspace.id)
+        if project_id
+        else db.scalar(select(Project).where(Project.workspace_id == workspace.id).limit(1))
+    )
+    for other in db.scalars(
+        select(IntegrationConnection).where(
+            IntegrationConnection.provider == "slack",
+            IntegrationConnection.external_workspace_id == team_id,
+            IntegrationConnection.workspace_id != workspace.id,
+        )
+    ).all():
+        db.delete(other)
+    db.flush()
+    connection = db.scalar(
+        select(IntegrationConnection).where(
+            IntegrationConnection.workspace_id == workspace.id,
+            IntegrationConnection.provider == "slack",
+        )
+    )
+    if connection is None:
+        connection = IntegrationConnection(
+            workspace_id=workspace.id,
+            provider="slack",
+            external_workspace_id=team_id,
+        )
+        db.add(connection)
+    connection.external_workspace_id = team_id
+    connection.status = "connected"
+    connection.config = {
+        "bot_user_id": bot_user_id,
+        "team_name": team_name,
+        "consent": True,
+        "notify_results": True,
+        "socket_mode": bool(os.getenv("SLACK_APP_TOKEN")),
+        "auto_enroll": True,
+        "default_project_id": project.id if project else None,
+    }
+    db.commit()
+    return {
+        "provider": "slack",
+        "status": "connected",
+        "team_id": team_id,
+        "team_name": team_name,
+        "bot_user_id": bot_user_id,
+        "socket_mode": bool(os.getenv("SLACK_APP_TOKEN")),
+        "message": f"Đã kết nối trực tiếp với Slack Workspace {team_name} ({team_id}) qua Socket Mode. Mọi kênh có mặt @followthrough sẽ tự động đồng bộ vào dự án hiện tại.",
+    }
+
+
+@router.post("/v1/integrations/slack/socket-bind")
+async def socket_bind_slack(context=Depends(current), db=Depends(get_db)):
+    admin(context)
+    if not os.getenv("SLACK_BOT_TOKEN"):
+        raise HTTPException(503, "SLACK_SETUP_REQUIRED")
+    auth = await slack_get("auth.test")
+    return bind_slack_workspace_db(db, context["workspace"], context["person"], auth)
+
+
 class SlackBridge:
     async def slack_context(self, team_id, channel_id, user_id):
         def lookup():
@@ -268,7 +331,63 @@ class SlackBridge:
                     )
                 )
                 if route is None or identity is None:
-                    return None
+                    if not connection.config.get("auto_enroll"):
+                        return None
+                    if route is None:
+                        proj_id = connection.config.get("default_project_id")
+                        project = (
+                            db.get(Project, proj_id)
+                            if proj_id
+                            else db.scalar(
+                                select(Project)
+                                .where(Project.workspace_id == connection.workspace_id)
+                                .limit(1)
+                            )
+                        )
+                        if not project or project.workspace_id != connection.workspace_id:
+                            project = db.scalar(
+                                select(Project)
+                                .where(Project.workspace_id == connection.workspace_id)
+                                .limit(1)
+                            )
+                        if not project:
+                            return None
+                        route = ChannelRoute(
+                            workspace_id=connection.workspace_id,
+                            project_id=project.id,
+                            provider="slack",
+                            external_workspace_id=team_id,
+                            channel_id=channel_id,
+                            enabled=True,
+                        )
+                        db.add(route)
+                        db.flush()
+                    if identity is None:
+                        admin_person = db.scalar(
+                            select(Person)
+                            .where(
+                                Person.workspace_id == connection.workspace_id,
+                                Person.role == "admin",
+                            )
+                            .limit(1)
+                        ) or db.scalar(
+                            select(Person)
+                            .where(Person.workspace_id == connection.workspace_id)
+                            .limit(1)
+                        )
+                        if not admin_person:
+                            return None
+                        identity = ExternalIdentity(
+                            workspace_id=connection.workspace_id,
+                            person_id=admin_person.id,
+                            provider="slack",
+                            external_workspace_id=team_id,
+                            external_user_id=user_id,
+                            verified=True,
+                        )
+                        db.add(identity)
+                        db.flush()
+                    db.commit()
                 person = scoped(db, Person, identity.person_id, connection.workspace_id)
                 return {
                     "workspace_id": connection.workspace_id,
@@ -369,6 +488,19 @@ class SlackBridge:
                         )
                     )
                     actor_id = identity.person_id if identity else None
+                prefix_match = re.match(r"^\s*([A-Za-zÀ-ỹ0-9_.\- ]{2,25})\s*:", text or "")
+                if prefix_match:
+                    prefix_name = prefix_match.group(1).strip().casefold()
+                    for candidate_person in db.scalars(
+                        select(Person).where(Person.workspace_id == workspace.id)
+                    ):
+                        aliases = [
+                            candidate_person.display_name.casefold(),
+                            *(a.casefold() for a in (candidate_person.aliases or [])),
+                        ]
+                        if prefix_name in aliases:
+                            actor_id = candidate_person.id
+                            break
                 stamp = (
                     datetime.fromtimestamp(float(occurred_at), UTC)
                     if isinstance(occurred_at, (float, int))

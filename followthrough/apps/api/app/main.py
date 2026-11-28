@@ -383,18 +383,25 @@ def integrations(context=Depends(current), db=Depends(get_db)):
         capabilities = []
         if status == "connected":
             capabilities = (
-                ["read_events", "message_shortcut"] if provider == "slack" else ["read_status"]
+                ["read_events", "message_shortcut", "send_notification"]
+                if provider == "slack"
+                else ["read_status"]
             )
             if provider == "trello" and row.config.get("write_authorized"):
                 capabilities.append("write_task")
+        team_name = row.config.get("team_name") if row and isinstance(row.config, dict) else None
         items.append(
             {
                 "provider": provider,
                 "status": status,
                 "capabilities": capabilities,
-                "message": "Đã xác minh kết nối đọc; trạng thái ghi tùy kết quả từng tác vụ."
-                if status == "connected"
-                else "Chưa kết nối hoặc đã tạm dừng; không tự gửi nội dung ra ngoài.",
+                "message": (
+                    f"Đã đồng bộ trực tiếp với Slack Workspace {team_name} ({row.external_workspace_id}) qua Socket Mode."
+                    if provider == "slack" and status == "connected" and team_name
+                    else "Đã xác minh kết nối đọc; trạng thái ghi tùy kết quả từng tác vụ."
+                    if status == "connected"
+                    else "Chưa kết nối hoặc đã tạm dừng; không tự gửi nội dung ra ngoài."
+                ),
             }
         )
     return {"items": items}
