@@ -162,7 +162,37 @@ def accept_proposal(db, proposal, reviewer, correction=None):
             manual=manual_correction,
         )
     elif proposal.operation == "ASK_CLARIFICATION":
-        raise HTTPException(409, "CLARIFICATION_REQUIRED")
+        if not manual_correction:
+            raise HTTPException(409, "CLARIFICATION_REQUIRED")
+        if proposal.target_id:
+            task = scoped(db, Task, proposal.target_id, proposal.workspace_id, lock=True)
+            if task.project_id != proposal.project_id:
+                raise HTTPException(409, "PROJECT_CONFLICT")
+            clean_patch = {k: v for k, v in patch.items() if k != "title" or v != task.title}
+            task = mutate(
+                db,
+                proposal.workspace_id,
+                task.id,
+                proposal.expected_version,
+                clean_patch,
+                actor,
+                operation="PATCH" if clean_patch else "LINK_EVIDENCE",
+                evidence_ids=proposal.evidence_ids,
+                source_at=source_at,
+                manual=True,
+            )
+        else:
+            patch.setdefault("title", proposal.title)
+            task = create_task(
+                db,
+                proposal.workspace_id,
+                proposal.project_id,
+                patch,
+                actor,
+                proposal.evidence_ids,
+                source_at,
+            )
+            proposal.target_id = task.id
     else:
         task = None
     proposal.status = "accepted"
