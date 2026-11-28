@@ -1,6 +1,7 @@
 """Read-only scoped workspace Q&A. No tools, mutations or implicit fallback AI."""
 
 import json
+import re
 import time
 from collections import defaultdict, deque
 from datetime import datetime
@@ -190,6 +191,55 @@ def retrieve_context(db, workspace, project_id=None):
     return context, retained_tasks, valid_pairs
 
 
+def _parse_model_answer(raw: str, context: dict) -> ModelAnswer:
+    text = (raw or "").strip()
+    fenced = re.match(r"^```(?:json)?\s*(\{.*\})\s*```$", text, re.DOTALL)
+    if fenced:
+        text = fenced.group(1).strip()
+    try:
+        return ModelAnswer.model_validate_json(text)
+    except ValueError:
+        pass
+    start, end = text.find("{"), text.rfind("}")
+    if 0 <= start < end:
+        try:
+            obj = json.loads(text[start : end + 1])
+            if isinstance(obj, dict) and isinstance(obj.get("answer"), str):
+                obj.setdefault("citations", [])
+                obj.setdefault("unknowns", [])
+                return ModelAnswer.model_validate(obj)
+        except ValueError:
+            pass
+    known_tasks = {t["id"] for t in context.get("tasks", []) if t.get("id")}
+    ev_to_task = {
+        e["evidence_id"]: e["task_id"]
+        for e in context.get("evidence", [])
+        if e.get("evidence_id") and e.get("task_id")
+    }
+    citations: list[Citation] = []
+    seen: set[tuple[str, str | None]] = set()
+    for token in re.findall(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", text):
+        if token in ev_to_task:
+            pair = (ev_to_task[token], token)
+            if pair not in seen:
+                seen.add(pair)
+                citations.append(Citation(task_id=pair[0], evidence_id=pair[1]))
+        elif token in known_tasks:
+            pair = (token, None)
+            if pair not in seen:
+                seen.add(pair)
+                citations.append(Citation(task_id=token, evidence_id=None))
+    if citations:
+        cleaned_prose = re.sub(
+            r"\s*[【\[][0-9a-fA-F,\s\-;]+[】\]]",
+            "",
+            text,
+        ).strip()
+        if cleaned_prose:
+            return ModelAnswer(answer=cleaned_prose, citations=citations, unknowns=[])
+    raise ValueError("AI_RESPONSE_INVALID")
+
+
 def model_answer(question, context, *, transport=None):
     if not settings.llm_configured:
         raise HTTPException(503, "AI_UNAVAILABLE")
@@ -258,12 +308,21 @@ def model_answer(question, context, *, transport=None):
                         output.extend(chunk)
                         if len(output) > 64 * 1024 or time.monotonic() > deadline:
                             raise HTTPException(504, "AI_OUTPUT_LIMIT")
-                return ModelAnswer.model_validate_json(
-                    json.loads(output)["choices"][0]["message"]["content"]
-                )
+                try:
+                    content = json.loads(output)["choices"][0]["message"]["content"]
+                    return _parse_model_answer(content, context)
+                except (ValueError, KeyError, TypeError, IndexError):
+                    if attempt == 1:
+                        raise HTTPException(503, "AI_RESPONSE_INVALID") from None
+                    payload["messages"].append(
+                        {
+                            "role": "user",
+                            "content": "Previous output failed JSON validation. Return ONLY a raw JSON object with exact keys: answer, citations, unknowns.",
+                        }
+                    )
     except httpx.TimeoutException:
         raise HTTPException(504, "AI_TIMEOUT") from None
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+    except httpx.HTTPError:
         raise HTTPException(503, "AI_RESPONSE_INVALID") from None
     raise HTTPException(503, "AI_RESPONSE_INVALID")
 
