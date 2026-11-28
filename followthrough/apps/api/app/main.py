@@ -27,6 +27,8 @@ from app.schemas import (
     AcceptInput,
     IngestInput,
     MutationInput,
+    PersonCreate,
+    ProjectCreate,
     SettingsInput,
     TaskCreate,
     VersionInput,
@@ -219,6 +221,22 @@ def projects(context=Depends(current), db=Depends(get_db)):
     }
 
 
+@app.post("/v1/projects", status_code=201)
+def project_create(body: ProjectCreate, context=Depends(current), db=Depends(get_db)):
+    existing = db.scalar(
+        select(Project).where(
+            Project.workspace_id == context["workspace"].id,
+            Project.name == body.name,
+        )
+    )
+    if existing:
+        return {"id": existing.id, "name": existing.name}
+    project = Project(workspace_id=context["workspace"].id, name=body.name)
+    db.add(project)
+    db.commit()
+    return {"id": project.id, "name": project.name}
+
+
 @app.get("/v1/people")
 def people(context=Depends(current), db=Depends(get_db)):
     return {
@@ -229,6 +247,36 @@ def people(context=Depends(current), db=Depends(get_db)):
             )
         ]
     }
+
+
+@app.post("/v1/people", status_code=201)
+def person_create(body: PersonCreate, context=Depends(current), db=Depends(get_db)):
+    raw_aliases = [
+        body.display_name,
+        body.display_name.lower(),
+        *[a.strip() for a in body.aliases if a and a.strip()],
+    ]
+    dedup_aliases = list(dict.fromkeys(raw_aliases))[:15]
+    rows = db.scalars(
+        select(Person).where(Person.workspace_id == context["workspace"].id)
+    ).all()
+    existing = next(
+        (p for p in rows if p.display_name.casefold() == body.display_name.casefold()),
+        None,
+    )
+    if existing:
+        existing.aliases = list(dict.fromkeys([*(existing.aliases or []), *dedup_aliases]))[:15]
+        db.commit()
+        return {"id": existing.id, "display_name": existing.display_name, "aliases": existing.aliases}
+    person = Person(
+        workspace_id=context["workspace"].id,
+        display_name=body.display_name,
+        aliases=dedup_aliases,
+        role=body.role,
+    )
+    db.add(person)
+    db.commit()
+    return {"id": person.id, "display_name": person.display_name, "aliases": person.aliases}
 
 
 @app.get("/v1/tasks")

@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.db import Evidence, Person, Proposal, SourceEvent, Task, Workspace
+from app.db import Decision, Evidence, Person, Proposal, SourceEvent, Task, Workspace
 from app.extraction import resolve_date
 from app.workflow import add_dependency, create_task, mutate, scoped, validate_patch
 
@@ -63,6 +63,40 @@ def _repair_quote_span(source_text: str, quote: str, hinted_start: int, hinted_e
             best_start = min(positions, key=lambda p: abs(p - max(0, hinted_start)))
             return candidate_quote, best_start, best_start + len(candidate_quote)
     return None
+
+
+def _ground_decision_span(source_text: str, statement: str) -> tuple[str, int, int] | None:
+    cleaned = (statement or "").strip()
+    if not cleaned:
+        return None
+    direct = _repair_quote_span(source_text, cleaned, 0, len(cleaned))
+    if direct is not None:
+        return direct
+    best_span: tuple[str, int, int] | None = None
+    best_score = 0.0
+    for match in re.finditer(r"[^\n.!?]+[.!?]?", source_text):
+        seg = match.group(0).strip()
+        if len(seg) < 6:
+            continue
+        seg_tokens = set(_tokens(seg))
+        stmt_tokens = set(_tokens(cleaned))
+        if not stmt_tokens or not seg_tokens:
+            continue
+        overlap = len(stmt_tokens & seg_tokens) / len(stmt_tokens)
+        folded_stmt = set(_tokens(_fold_vi(cleaned)))
+        folded_seg = set(_tokens(_fold_vi(seg)))
+        folded_overlap = (
+            len(folded_stmt & folded_seg) / len(folded_stmt) if folded_stmt else 0.0
+        )
+        score = 0.65 * overlap + 0.35 * folded_overlap
+        if score > best_score:
+            offset = match.group(0).find(seg)
+            start = match.start() + offset
+            end = start + len(seg)
+            if source_text[start:end] == seg:
+                best_score = score
+                best_span = (seg, start, end)
+    return best_span if best_score >= 0.45 else None
 
 
 def candidates(db, source):
@@ -342,4 +376,35 @@ def process_extraction(db, source, extraction):
                 proposal.uncertainties = uncertainties + [
                     "Xung đột trạng thái; cần xác nhận trước khi thay đổi."
                 ]
+    for raw_decision in extraction.decisions:
+        grounded = _ground_decision_span(source.text, raw_decision)
+        if grounded is None:
+            continue
+        d_quote, d_start, d_end = grounded
+        d_evidence = Evidence(
+            workspace_id=source.workspace_id,
+            source_event_id=source.id,
+            quote=d_quote,
+            char_start=d_start,
+            char_end=d_end,
+        )
+        db.add(d_evidence)
+        db.flush()
+        existing_decision = db.scalar(
+            select(Decision).where(
+                Decision.workspace_id == source.workspace_id,
+                Decision.project_id == source.project_id,
+                Decision.statement == raw_decision.strip()[:1000],
+            )
+        )
+        if not existing_decision:
+            db.add(
+                Decision(
+                    workspace_id=source.workspace_id,
+                    project_id=source.project_id,
+                    statement=raw_decision.strip()[:1000],
+                    evidence_ids=[d_evidence.id],
+                )
+            )
+            db.flush()
     return result
