@@ -16,3 +16,7 @@
 submission
 artifacts
 *.log
+**/.cache
+followthrough/submission/recordings
+followthrough/submission/*.mp4
+followthrough/submission/*.webm

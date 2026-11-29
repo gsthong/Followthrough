@@ -92,6 +92,7 @@ def test_recording_and_processing_consent_required(runtime):
 
 def test_real_magic_checks_and_payload_bounds_without_network():
     assert audio_type(wav()) == ("audio.wav", "audio/wav")
+    assert audio_type(b"OggS" + b"\x00" * 20 + b"OpusHead") == ("voice.ogg", "audio/ogg")
     assert audio_type(b"ID3\x04\x00\x00\x00\x00\x00\x00payload")[1] == "audio/mpeg"
     assert audio_type(b"\x00\x00\x00\x18ftypM4A \x00\x00\x00\x00")[1] == "audio/mp4"
     assert audio_type(b"\x1a\x45\xdf\xa3\x42\x82webm")[1] == "audio/webm"

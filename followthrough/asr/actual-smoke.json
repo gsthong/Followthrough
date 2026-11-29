@@ -1,0 +1,11 @@
+{
+  "metrics": {
+    "worker_exit": 0,
+    "elapsed_seconds": 4.69,
+    "peak_rss_kib": 417312
+  },
+  "result": {
+    "text": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+    "language": "en"
+  }
+}

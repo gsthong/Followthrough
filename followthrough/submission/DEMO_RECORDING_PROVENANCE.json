@@ -1,0 +1,61 @@
+{
+  "completed": true,
+  "duration_seconds": 129.92,
+  "actual_browser_recording": true,
+  "mode": "LOCAL_CPU_ASR_AND_DEMO_FIXTURE",
+  "speed": 1,
+  "application_requests": {
+    "capture": 5,
+    "assistant": 0
+  },
+  "limitations": [
+    "CPU ASR is an actual request on public JFK sample audio; no live microphone claim.",
+    "Task extraction is controlled DEMO_FIXTURE, not a live LLM result.",
+    "Canonical workflow uses actual product/API/worker and no generated output frames.",
+    "No verified live Telegram/Slack/Trello install or public deployment.",
+    "Video has no audio track, overlays or speed changes."
+  ],
+  "failure": null,
+  "chapters": [
+    {
+      "at_ms": 10,
+      "caption": "BẢN GHI QUY TRÌNH CỤC BỘ: ASR thực trên CPU; trích xuất cam kết dùng DEMO_FIXTURE cố định, không phải live LLM."
+    },
+    {
+      "at_ms": 9523,
+      "caption": "Âm thanh mẫu công khai JFK, không phải ghi âm cuộc họp riêng. Upload và phiên âm CPU thực; bản chép lời chưa tạo công việc."
+    },
+    {
+      "at_ms": 23906,
+      "caption": "Tách biệt: văn bản ASR thực ở trên; phần tiếp theo chọn kịch bản giả lập cố định DEMO_FIXTURE để chứng minh vòng đời công việc, không gọi LLM."
+    },
+    {
+      "at_ms": 32372,
+      "caption": "Bước 1/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
+    },
+    {
+      "at_ms": 41258,
+      "caption": "Bước 2/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
+    },
+    {
+      "at_ms": 50756,
+      "caption": "Bước 3/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
+    },
+    {
+      "at_ms": 60290,
+      "caption": "Bước 4/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
+    },
+    {
+      "at_ms": 69790,
+      "caption": "Bước 5/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
+    },
+    {
+      "at_ms": 83521,
+      "caption": "Cùng ID: tạo, đổi hạn, gắn nguồn, bị chặn, duyệt hoàn thành và hoàn tác; đây là kiểm tra quy trình bằng kịch bản cố định, không chứng minh chất lượng LLM."
+    },
+    {
+      "at_ms": 90041,
+      "caption": "Kết nối hiển thị trạng thái thật. Không giả Telegram, Slack hay Trello đã cài; chưa có token bot thật."
+    }
+  ]
+}

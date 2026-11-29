@@ -39,6 +39,7 @@ from app.serialize import (
     task_json,
     workspace_json,
 )
+from app.telegram_bot import router as telegram_setup_router
 from app.trello_routes import router as trello_setup_router
 from app.workflow import create_task, mutate, scoped, undo
 
@@ -146,6 +147,7 @@ app.include_router(assistant_router)
 app.include_router(operator_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)
+app.include_router(telegram_setup_router)
 app.include_router(make_slack_router(SlackBridge()))
 
 
@@ -328,13 +330,13 @@ def integrations(context=Depends(current), db=Depends(get_db)):
         )
     ).all()
     items = []
-    for provider in ("slack", "trello", "asr"):
+    for provider in ("slack", "telegram", "trello", "asr"):
         row = next((connection for connection in rows if connection.provider == provider), None)
         status = row.status if row else "setup_required"
         capabilities = []
         if status == "connected":
             capabilities = (
-                ["read_events", "message_shortcut"] if provider == "slack" else ["read_status"]
+                ["read_events", "message_shortcut"] if provider == "slack" else ["read_events", "send_notification"] if provider == "telegram" else ["read_status"]
             )
             if provider == "trello" and row.config.get("write_authorized"):
                 capabilities.append("write_task")

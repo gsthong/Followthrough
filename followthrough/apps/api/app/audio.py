@@ -93,6 +93,8 @@ def audio_type(data: bytes):
         and data[8:12] in {b"M4A ", b"M4B ", b"isom", b"mp42", b"mp41"}
     ):
         return "audio.m4a", "audio/mp4"
+    if data.startswith(b"OggS") and b"OpusHead" in data[:4096]:
+        return "voice.ogg", "audio/ogg"
     if data.startswith(b"\x1a\x45\xdf\xa3") and b"webm" in data[:4096].lower():
         return "audio.webm", "audio/webm"
     raise HTTPException(415, "UNSUPPORTED_AUDIO_CONTENT")
@@ -162,6 +164,7 @@ async def upload_audio(request: Request, context=Depends(current), db=Depends(ge
             "audio/x-m4a",
             "video/mp4",
             "audio/webm",
+            "audio/ogg",
             "video/webm",
             "application/octet-stream",
         }:

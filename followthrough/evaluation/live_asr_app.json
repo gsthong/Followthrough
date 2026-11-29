@@ -1,0 +1,11 @@
+{
+  "source": "Public OpenAI Whisper JFK test fixture, MIT repository",
+  "private_audio": false,
+  "response": {
+    "text": "And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.",
+    "language": "en",
+    "model_status": "LIVE_ASR",
+    "ingested": false
+  },
+  "elapsed_seconds": 3.7
+}

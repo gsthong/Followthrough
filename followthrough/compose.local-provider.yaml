@@ -18,6 +18,11 @@ services:
     network_mode: host
     environment:
       DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@127.0.0.1:5544/followthrough
+  telegram:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@127.0.0.1:5544/followthrough
+      LLM_BASE_URL: http://127.0.0.1:20128/v1
   web:
     network_mode: host
     ports: !reset []
