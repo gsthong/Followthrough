@@ -36,6 +36,7 @@ from app.db import (
     get_db,
     now,
 )
+from app.discord_bot import router as discord_router
 from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
@@ -61,6 +62,7 @@ from app.serialize import (
     task_json,
     workspace_json,
 )
+from app.team_brief import router as team_brief_router
 from app.telegram_bot import router as telegram_setup_router
 from app.trello_routes import router as trello_setup_router
 from app.workflow import create_task, mutate, scoped, undo
@@ -202,6 +204,8 @@ app.include_router(assistant_router)
 app.include_router(operator_router)
 app.include_router(minutes_router)
 app.include_router(exports_router)
+app.include_router(discord_router)
+app.include_router(team_brief_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)
 app.include_router(telegram_setup_router)
@@ -474,7 +478,7 @@ def integrations(context=Depends(current), db=Depends(get_db)):
         )
     ).all()
     items = []
-    for provider in ("slack", "telegram", "trello", "asr"):
+    for provider in ("slack", "discord", "telegram", "trello", "asr"):
         row = next((connection for connection in rows if connection.provider == provider), None)
         status = row.status if row else "setup_required"
         capabilities = []

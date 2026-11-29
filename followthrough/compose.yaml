@@ -116,6 +116,24 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+  discord:
+    profiles: [messenger]
+    image: followthrough-api:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.discord_bot"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
   web:
     build:
       context: ./apps/web
