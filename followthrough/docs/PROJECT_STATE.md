@@ -1,5 +1,8 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-11-29
 
+## Urgent public navigation hotfix —2026-11-29
+Ownerscreenshot/inbrowserconfirmedfreshunauthnavURLchangesbutShellrendersWelcomeonallroutes. Startdemoworks201andauthenticatednavworks; UXonboardingbugnotgenericrouterdown. Fixedshellnavstartthenintendedroute,route-specificgate,session-firstrefresh(no10private401),dedupestartboolean/errorretry.6/6desktop/mobileacceptancePASSagainstrealAPIspare3110(includesexplicit429simulation+actualretry),build/tscPASS. Branchfix/workspace-navigation,focusedprivatePRnext. PublicHTTPSstill200butSSHsource185.183.34.167blockedbyoldAWSrule117.5.143.190/32;bannerexchangetimeoutverified. No deployclaimuntilowneraddsnewnarrowSSHruleandpublicrerun. Discord/enterpriseconnectorworkdeferreduntiluser-facinghotfixverified/deployed.
+
 ## Human request / integration
 User requests integrate both currentfollowthrough and contributororigin/nth, prioritizeactualSlack, then meeting→identity→review→cleanminutes/export and sharedmemory forsamecommitmentcorrection, prepareAWSVPSdeployment. Standingauthorizationprivatecheckpointpush persists; no privateSSHkeys/Slackkeysprovidedinchatneeded.
 
