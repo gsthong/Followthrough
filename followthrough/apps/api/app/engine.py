@@ -1,13 +1,113 @@
 """Evidence-grounded proposals and shared canonical resolution with hard tenant checks."""
 
+import re
+import unicodedata
 from difflib import SequenceMatcher
 
 from fastapi import HTTPException
 from sqlalchemy import select
 
-from app.db import Evidence, Person, Proposal, SourceEvent, Task, Workspace
+from app.db import Decision, Evidence, Person, Proposal, SourceEvent, Task, Workspace
 from app.extraction import resolve_date
 from app.workflow import add_dependency, create_task, mutate, scoped, validate_patch
+
+
+def _fold_vi(text: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c)
+    ).replace("đ", "d")
+
+
+_HONORIFIC_RE = re.compile(
+    r"^(?:anh|chị|chi|bạn|ban|em|ông|ong|bà|ba|mr\.?|ms\.?|mrs\.?|dr\.?|@)\s+",
+    re.IGNORECASE,
+)
+
+
+def _resolve_person_ref(raw_ref: str | None, people: dict[str, Person]) -> str | None:
+    """Resolve UUID or Vietnamese honorific/alias reference to one unambiguous Person.id."""
+    if not raw_ref or not raw_ref.strip():
+        return None
+    if raw_ref in people:
+        return raw_ref
+    cleaned = _HONORIFIC_RE.sub("", raw_ref.strip().lstrip("@")).strip()
+    cand_low = cleaned.casefold()
+    cand_fold = _fold_vi(cleaned)
+    if not cand_low:
+        return None
+    exact_matches = []
+    folded_matches = []
+    for person in people.values():
+        names = [person.display_name, *(person.aliases or [])]
+        norm_names = [n.strip().lstrip("@") for n in names if isinstance(n, str) and n.strip()]
+        if any(n.casefold() == cand_low for n in norm_names):
+            exact_matches.append(person.id)
+        elif any(_fold_vi(n) == cand_fold for n in norm_names):
+            folded_matches.append(person.id)
+    if len(exact_matches) == 1:
+        return exact_matches[0]
+    if len(exact_matches) > 1:
+        return None
+    if len(folded_matches) == 1:
+        return folded_matches[0]
+    return None
+
+
+def _tokens(text: str) -> list[str]:
+    return [tok for tok in re.findall(r"[\w]+", text.casefold()) if len(tok) >= 2]
+
+
+def _candidate_score(source: SourceEvent, task: Task, recency_idx: int) -> float:
+    src_lower = source.text.casefold()
+    src_folded = _fold_vi(source.text)
+    title_tokens = _tokens(task.title)
+    if not title_tokens:
+        return 0.0
+    exact_hits = sum(1 for tok in title_tokens if tok in src_lower)
+    folded_tokens = [_fold_vi(tok) for tok in title_tokens]
+    folded_hits = sum(1 for tok in folded_tokens if tok and tok in src_folded)
+    exact_recall = exact_hits / len(title_tokens)
+    folded_recall = folded_hits / len(title_tokens)
+    seq_ratio = SequenceMatcher(None, src_lower[:300], task.title.casefold()).ratio()
+    owner_bonus = 0.06 if (source.actor_id and task.owner_id == source.actor_id) else 0.0
+    recency_bonus = max(0.0, 0.04 * (1.0 - min(recency_idx, 50) / 50.0))
+    return (
+        0.55 * exact_recall + 0.25 * folded_recall + 0.10 * seq_ratio + owner_bonus + recency_bonus
+    )
+
+
+def _repair_quote_span(source_text: str, quote: str, hinted_start: int, hinted_end: int):
+    """Guarantee exact substring provenance while rescuing off-by-N LLM character offsets."""
+    if not quote:
+        return None
+    if (
+        0 <= hinted_start < hinted_end <= len(source_text)
+        and source_text[hinted_start:hinted_end] == quote
+    ):
+        return quote, hinted_start, hinted_end
+    for candidate_quote in (quote, quote.strip()):
+        if not candidate_quote:
+            continue
+        positions = []
+        pos = source_text.find(candidate_quote)
+        while pos != -1:
+            positions.append(pos)
+            pos = source_text.find(candidate_quote, pos + 1)
+        if positions:
+            best_start = min(positions, key=lambda p: abs(p - max(0, hinted_start)))
+            return candidate_quote, best_start, best_start + len(candidate_quote)
+    return None
+
+
+def _ground_decision_span(source_text: str, statement: str) -> tuple[str, int, int] | None:
+    cleaned = (statement or "").strip()
+    if not cleaned:
+        return None
+    direct = _repair_quote_span(source_text, cleaned, 0, len(cleaned))
+    if direct is not None:
+        return direct
+    # Token overlap cannot prove that a paraphrase preserves negation or agreement.
+    return None
 
 
 def candidates(db, source):
@@ -17,14 +117,10 @@ def candidates(db, source):
         .order_by(Task.updated_at.desc())
         .limit(200)
     ).all()
-    # Lexical shortlist only narrows context; never silently merges by similarity.
-    return sorted(
-        rows,
-        key=lambda task: SequenceMatcher(
-            None, source.text.casefold(), task.title.casefold()
-        ).ratio(),
-        reverse=True,
-    )[:20]
+    # Asymmetric token coverage + context shortlist narrows context cleanly even on long transcripts.
+    scored = [(idx, task, _candidate_score(source, task, idx)) for idx, task in enumerate(rows)]
+    scored.sort(key=lambda item: (item[2], -item[0]), reverse=True)
+    return [item[1] for item in scored[:20]]
 
 
 def accept_proposal(db, proposal, reviewer, correction=None):
@@ -109,7 +205,37 @@ def accept_proposal(db, proposal, reviewer, correction=None):
             manual=manual_correction,
         )
     elif proposal.operation == "ASK_CLARIFICATION":
-        raise HTTPException(409, "CLARIFICATION_REQUIRED")
+        if not manual_correction:
+            raise HTTPException(409, "CLARIFICATION_REQUIRED")
+        if proposal.target_id:
+            task = scoped(db, Task, proposal.target_id, proposal.workspace_id, lock=True)
+            if task.project_id != proposal.project_id:
+                raise HTTPException(409, "PROJECT_CONFLICT")
+            clean_patch = {k: v for k, v in patch.items() if k != "title" or v != task.title}
+            task = mutate(
+                db,
+                proposal.workspace_id,
+                task.id,
+                proposal.expected_version,
+                clean_patch,
+                actor,
+                operation="PATCH" if clean_patch else "LINK_EVIDENCE",
+                evidence_ids=proposal.evidence_ids,
+                source_at=source_at,
+                manual=True,
+            )
+        else:
+            patch.setdefault("title", proposal.title)
+            task = create_task(
+                db,
+                proposal.workspace_id,
+                proposal.project_id,
+                patch,
+                actor,
+                proposal.evidence_ids,
+                source_at,
+            )
+            proposal.target_id = task.id
     else:
         task = None
     proposal.status = "accepted"
@@ -137,23 +263,29 @@ def process_extraction(db, source, extraction):
         if item.operation == "NO_OP":
             result["ignored"] += 1
             continue
-        # Every quote must match source ID, project, raw Unicode span exactly.
-        if any(
-            e.source_event_id != source.id
-            or e.end > len(source.text)
-            or source.text[e.start : e.end] != e.quote
-            for e in item.evidence
-        ):
+        # Every quote must match source ID, project, raw Unicode span exactly (with deterministic offset repair).
+        repaired_spans = []
+        valid_evidence = True
+        for e in item.evidence:
+            if e.source_event_id != source.id:
+                valid_evidence = False
+                break
+            repaired = _repair_quote_span(source.text, e.quote, e.start, e.end)
+            if repaired is None:
+                valid_evidence = False
+                break
+            repaired_spans.append(repaired)
+        if not valid_evidence or not repaired_spans:
             result["ignored"] += 1
             continue
         evidence_ids = []
-        for quote in item.evidence:
+        for exact_quote, start_pos, end_pos in repaired_spans:
             evidence = Evidence(
                 workspace_id=source.workspace_id,
                 source_event_id=source.id,
-                quote=quote.quote,
-                char_start=quote.start,
-                char_end=quote.end,
+                quote=exact_quote,
+                char_start=start_pos,
+                char_end=end_pos,
             )
             db.add(evidence)
             db.flush()
@@ -172,10 +304,19 @@ def process_extraction(db, source, extraction):
             operation = "CANCEL" if target else "ASK_CLARIFICATION"
         if operation == "CREATE" and item.owner_ref is None and not patch.get("owner_id"):
             uncertainties.append("Chưa xác minh người phụ trách; không tự gán cho người gửi.")
-        if item.owner_ref and item.owner_ref not in people:
-            uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
-        elif item.owner_ref:
-            patch["owner_id"] = item.owner_ref
+        if item.owner_ref is not None:
+            resolved_owner = _resolve_person_ref(item.owner_ref, people)
+            if resolved_owner is None:
+                uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
+            else:
+                patch["owner_id"] = resolved_owner
+        if patch.get("owner_id") and patch["owner_id"] not in people:
+            resolved_patch_owner = _resolve_person_ref(patch["owner_id"], people)
+            if resolved_patch_owner is None:
+                patch.pop("owner_id")
+                uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
+            else:
+                patch["owner_id"] = resolved_patch_owner
         # Model dates are never authority: only anchored raw source expression may set a date.
         patch.pop("due_date", None)
         if item.deadline_raw:
@@ -207,9 +348,6 @@ def process_extraction(db, source, extraction):
             uncertainties.append("Cần xác định công việc được nhắc đến.")
         if operation == "LINK_EVIDENCE":
             patch = {}
-        if patch.get("owner_id") and patch["owner_id"] not in people:
-            patch.pop("owner_id")
-            uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
         if target and any(key in target.manual_locks for key in patch):
             uncertainties.append("Trường đã được sửa thủ công; cần người dùng xem xét xung đột.")
         if item.dependency_task_id:
@@ -253,4 +391,35 @@ def process_extraction(db, source, extraction):
                 proposal.uncertainties = uncertainties + [
                     "Xung đột trạng thái; cần xác nhận trước khi thay đổi."
                 ]
+    for raw_decision in extraction.decisions:
+        grounded = _ground_decision_span(source.text, raw_decision)
+        if grounded is None:
+            continue
+        d_quote, d_start, d_end = grounded
+        d_evidence = Evidence(
+            workspace_id=source.workspace_id,
+            source_event_id=source.id,
+            quote=d_quote,
+            char_start=d_start,
+            char_end=d_end,
+        )
+        db.add(d_evidence)
+        db.flush()
+        existing_decision = db.scalar(
+            select(Decision).where(
+                Decision.workspace_id == source.workspace_id,
+                Decision.project_id == source.project_id,
+                Decision.statement == raw_decision.strip()[:1000],
+            )
+        )
+        if not existing_decision:
+            db.add(
+                Decision(
+                    workspace_id=source.workspace_id,
+                    project_id=source.project_id,
+                    statement=raw_decision.strip()[:1000],
+                    evidence_ids=[d_evidence.id],
+                )
+            )
+            db.flush()
     return result

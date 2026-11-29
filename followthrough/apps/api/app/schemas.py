@@ -88,8 +88,36 @@ class AcceptInput(Strict):
     patch: TaskPatch | None = None
 
 
+class SwitchPersonInput(Strict):
+    person_id: str = Field(min_length=1, max_length=36)
+
+
 class SettingsInput(Strict):
     automation_policy: Literal["observe", "balanced", "proactive"]
+
+
+class PersonCreate(Strict):
+    display_name: str = Field(min_length=1, max_length=120)
+    aliases: list[str] = Field(default_factory=list, max_length=10)
+    role: Literal["admin", "member"] = "member"
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value):
+        if not value.strip():
+            raise ValueError("blank")
+        return value.strip()
+
+
+class ProjectCreate(Strict):
+    name: str = Field(min_length=1, max_length=160)
+
+    @field_validator("name")
+    @classmethod
+    def clean_project_name(cls, value):
+        if not value.strip():
+            raise ValueError("blank")
+        return value.strip()
 
 
 class GroundedQuote(Strict):

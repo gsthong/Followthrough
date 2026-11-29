@@ -220,7 +220,7 @@ async def run_once(factory=SessionLocal, now_fn=now):
                 not connection
                 or connection.config.get("notify_results") is not True
                 or not workspace
-                or workspace.synthetic
+                or (workspace.synthetic and not connection.config.get("socket_mode"))
             ):
                 continue
             route = db.scalar(
@@ -283,15 +283,38 @@ async def run_once(factory=SessionLocal, now_fn=now):
     return counts
 
 
-def main():
-    import time
-
+async def _periodic_loop():
     while True:
         try:
-            asyncio.run(run_once())
+            await run_once()
         except Exception:
-            pass  # No raw provider exception/credentials in logs; persisted intents remain.
-        time.sleep(5)
+            pass
+        await asyncio.sleep(3)
+
+
+async def _socket_loop():
+    from app.integration_bridge import SlackBridge
+
+    bridge = SlackBridge()
+    while True:
+        app_token = os.getenv("SLACK_APP_TOKEN", "").strip()
+        bot_token = os.getenv("SLACK_BOT_TOKEN", "").strip()
+        if not app_token or not bot_token:
+            await asyncio.sleep(10)
+            continue
+        try:
+            from app.slack_socket import run
+
+            await asyncio.to_thread(run, app_token, bot_token, bridge)
+        except Exception:
+            await asyncio.sleep(3)
+
+
+def main():
+    async def runner():
+        await asyncio.gather(_periodic_loop(), _socket_loop())
+
+    asyncio.run(runner())
 
 
 if __name__ == "__main__":

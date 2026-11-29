@@ -67,5 +67,6 @@ def extract_fixture(db, source):
                 uncertainties=data.get("uncertainties", []),
                 acceptance_state="explicit" if not data.get("uncertainties") else "unknown",
             )
-        ]
+        ],
+        decisions=data.get("decisions", []),
     )

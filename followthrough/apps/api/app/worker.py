@@ -62,6 +62,9 @@ def run_once(session_factory=SessionLocal, extractor=None):
         with session_factory() as db:
             job = db.get(Job, job_id)
             source = db.get(SourceEvent, job.source_event_id)
+            from app.memory import conversation_memory
+
+            shortlist = candidates(db, source)
             extraction = (
                 extractor(db, source)
                 if extractor
@@ -72,7 +75,8 @@ def run_once(session_factory=SessionLocal, extractor=None):
                     db.scalars(
                         select(Person).where(Person.workspace_id == source.workspace_id)
                     ).all(),
-                    candidates(db, source),
+                    shortlist,
+                    memory=conversation_memory(db, source, shortlist),
                 )
             )
         with session_factory() as db:

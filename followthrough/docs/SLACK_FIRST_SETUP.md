@@ -1,0 +1,17 @@
+# Slack-first live setup (not yet installed)
+
+Current local/server config checked only for presence: SLACK_APP_TOKEN,SLACK_BOT_TOKEN,SLACK_SIGNING_SECRET absent. User confirmed no Slack app exists. No liveSlackeventclaim.
+
+## Owner steps
+1.Create testworkspace oruseauthorizedworkspace. https://api.slack.com/apps →CreateNewApp→Frommanifest using connectors/slack-manifest.yaml,reviewrequestedscopes.
+2.EnableSocketMode. Createapp-leveltokenwithconnections:write; setSLACK_APP_TOKENserverenvonly. Installapp toworkspace, setbotOAuthSLACK_BOT_TOKEN. Tokensmustmatchsameapp/team. NeverpasteintoPR/chat/video.
+3.Subscribe publicchannelmessages/appmentions onlyasneeded; invitebot intooneexplicittrialchannel. Privatechannelsrequireexplicitpermissions/membership; noarbitraryDMhistory.
+4.CreateprivateFOLLOWTHROUGHworkspace viaoperatorroute. Bindteam/channel/user/project throughprotectedconnectAPIwithconsentandoperatorgrant. Unknownusersnotmappedtoadmin,channelnotautoenabled. Persona demoswitchdoesnotgrantprivateauthority.
+5.Startautomationservice; maintainedslack-sdk SocketModeClient authenticatesoutboundconnection, so no publicEventsURLneededforSockettransport. HTTPinteractionsalternativeusesthesigningsecretandactualHTTPSURLs.
+6.SendordinaryVietnamesecommitmentandlatercorrection, inspectonecanonicalUUIDandchannelresultfeedback. Replay/editmustnotduplicate; acceptedreviewbuttonmustciteproposalversion. Verifyactualmessage/cardIDsprivately,notsecrets.
+
+## Current verified transport ceiling
+5Socketboundarytests usefakerequest/client; actualSDK3.48constructsbutconnectnotcalledwithouttokens. ACKonlyafterdurableenqueuewith2.5secdeadline; failedenqueue/timeoutnotACKed. Messageactions/modals viaSocketcurrentlyhonestlyunsupported(nohiddeningest),HTTPshortcutreceiverretained. FullAppHome/SlackQ&A/digestbeyondcurrentcommandsnotclaimed.
+
+## What lead needs
+Ownersecurelysetsxapp+xoxb inserverignored.env,confirmsworkspace/channel/userIDsandparticipantconsent. Thenleadperformsreadhandshakeandactualmessage→model→canonicaltask→feedback. No needAWSrootcredentialsorfullSlackadminaccountpassword.

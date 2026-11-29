@@ -1,0 +1,10 @@
+{
+  "url": "https://followthrough.3-107-40-202.sslip.io",
+  "https": true,
+  "actual_browser": true,
+  "manual_create_complete_undo": true,
+  "canonical_id": "bfbd93ad-85a4-4bf9-8d01-f5d81a7a721b",
+  "secure_http_only_cookie": true,
+  "model_calls": 0,
+  "limitations": "Browser session/manual canonical CRUD verified. Does not prove live Slack/Trello or cloud-independent model availability."
+}

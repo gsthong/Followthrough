@@ -1,0 +1,13 @@
+{
+  "url": "https://followthrough.3-107-40-202.sslip.io",
+  "model_status": "LIVE_AI",
+  "fixture_mode": false,
+  "synthetic": true,
+  "task_id": "75ff9bd8-4cc3-4244-8aa1-b5faa1326986",
+  "title": "Làm tài liệu bàn giao kiểm thử cloud",
+  "owner_name": "An",
+  "due_date": "2026-12-02",
+  "evidence_count": 1,
+  "elapsed_seconds": 135.74,
+  "limitations": "Provider reached via private SSH reverse tunnel to developer machine; not cloud-independent24/7AI or live Slack/Trello proof."
+}

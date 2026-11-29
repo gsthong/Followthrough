@@ -1,0 +1,44 @@
+# Existing EC2 only. Host-network app services bind loopback; Caddy owns public80/443.
+services:
+  api:
+    network_mode: host
+    ports: !reset []
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD}@127.0.0.1:5544/followthrough
+      LLM_BASE_URL: http://127.0.0.1:20128/v1
+    command: ["/bin/sh", "-c", "/app/followthrough/apps/api/.venv/bin/python -m app.migrate && exec /app/followthrough/apps/api/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8100 --no-access-log --no-proxy-headers"]
+  worker:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD}@127.0.0.1:5544/followthrough
+      LLM_BASE_URL: http://127.0.0.1:20128/v1
+  sink:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD}@127.0.0.1:5544/followthrough
+  automation:
+    network_mode: host
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD}@127.0.0.1:5544/followthrough
+  web:
+    network_mode: host
+    ports: !reset []
+    environment:
+      HOSTNAME: 127.0.0.1
+      BACKEND_URL: http://127.0.0.1:8100
+      APP_BASE_URL: https://followthrough.3-107-40-202.sslip.io
+  proxy:
+    image: caddy:2-alpine
+    network_mode: host
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  caddy_data:
+  caddy_config:

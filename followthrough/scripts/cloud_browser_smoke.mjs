@@ -1,0 +1,30 @@
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {mkdir,writeFile} from 'node:fs/promises';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const require=createRequire(path.join(root,'apps/web/package.json'));
+const{chromium}=require('@playwright/test');
+const base='https://followthrough.3-107-40-202.sslip.io';
+const browser=await chromium.launch({headless:true});
+const context=await browser.newContext({viewport:{width:1440,height:1000}});
+const page=await context.newPage();
+try{
+ await page.goto(base,{waitUntil:'networkidle',timeout:30000});
+ await page.getByRole('button',{name:'Mở không gian dùng thử'}).click();
+ await page.getByRole('heading',{name:'Một ngày rõ việc.'}).waitFor({state:'visible'});
+ const cookies=await context.cookies();if(!cookies.some(c=>c.name==='ft_session'&&c.secure&&c.httpOnly))throw new Error('Cookie flags invalid');
+ await page.goto(base+'/tasks');await page.getByRole('button',{name:'Thêm công việc',exact:true}).click();
+ await page.getByLabel('Tên công việc',{exact:true}).fill('Cloud verification: chuẩn bị biên bản kiểm thử');
+ await page.getByRole('button',{name:'Tạo công việc',exact:true}).click();
+ await page.getByRole('dialog').waitFor({state:'visible'});
+ const id=await page.getByTestId('canonical-id').innerText();
+ await page.getByRole('dialog').getByRole('button',{name:'Đánh dấu hoàn thành'}).click();
+ await page.getByRole('dialog').locator('.drawer-title>.status-badge').filter({hasText:'Hoàn thành'}).waitFor();
+ await page.getByRole('dialog').getByRole('button',{name:'Hoàn tác',exact:true}).click();
+ if(await page.getByTestId('canonical-id').innerText()!==id)throw new Error('Canonical ID changed');
+ await mkdir(path.join(root,'submission'),{recursive:true});
+ await page.screenshot({path:path.join(root,'submission/FOLLOWTHROUGH_AWS_Actual.png'),fullPage:true});
+ await writeFile(path.join(root,'evaluation/cloud_browser.json'),JSON.stringify({url:base,https:true,actual_browser:true,manual_create_complete_undo:true,canonical_id:id,secure_http_only_cookie:true,model_calls:0,limitations:'Browser session/manual canonical CRUD verified. Does not prove live Slack/Trello or cloud-independent model availability.'},null,2)+'\n');
+ console.log('PASS actual public HTTPS browser session, manual task complete/undo sameID, Secure/HttpOnly cookie.');
+}finally{await context.close();await browser.close();}

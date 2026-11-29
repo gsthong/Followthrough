@@ -90,6 +90,12 @@ def test_fixture_lifecycle_one_canonical_id_with_evidence_history(client, databa
     assert len(detail["evidence"]) == 5
     assert len(detail["history"]) == 5
     assert len(client.get("/v1/tasks").json()["items"]) == 4
+    sources_resp = client.get("/v1/sources", params={"project_id": payload["project"]["id"]})
+    assert sources_resp.status_code == 200
+    sources_items = sources_resp.json()["items"]
+    assert len(sources_items) == 5
+    assert all(item["job"]["state"] == "succeeded" for item in sources_items)
+    assert all(len(item["evidence"]) >= 1 for item in sources_items)
     undo = client.post(f"/v1/tasks/{task_id}/undo", json={"expected_version": detail["version"]})
     assert undo.status_code == 200
     assert undo.json()["status"] == "blocked"
@@ -226,3 +232,46 @@ def test_dependency_dag_rejects_cycle_self_and_cross_workspace(database):
             add_dependency(db, payload["workspace"]["id"], rows[1].id, rows[0].id)
         with pytest.raises(HTTPException):
             add_dependency(db, payload["workspace"]["id"], rows[0].id, rows[0].id)
+
+
+def test_self_serve_people_projects_and_grounded_decisions(client, database):
+    factory, payload = database
+    person_resp = client.post(
+        "/v1/people",
+        json={"display_name": "Minh", "aliases": ["minh-qr", "Lead QR"]},
+    )
+    assert person_resp.status_code == 201
+    person = person_resp.json()
+    assert person["display_name"] == "Minh"
+    assert "minh-qr" in person["aliases"]
+
+    proj_resp = client.post(
+        "/v1/projects",
+        json={"name": "Vận hành Thanh toán Tết 2027"},
+    )
+    assert proj_resp.status_code == 201
+    assert proj_resp.json()["name"] == "Vận hành Thanh toán Tết 2027"
+
+    from app.fixtures import scenarios
+    from app.worker import run_once
+
+    step0 = next(s for s in scenarios() if s["id"] == "payment-api-lifecycle")["steps"][0]
+    ing = client.post(
+        "/v1/ingest/transcript",
+        json={
+            "project_id": payload["project"]["id"],
+            "text": step0["text"],
+            "occurred_at": step0["occurred_at"],
+            "timezone": "Asia/Ho_Chi_Minh",
+            "source_type": "meeting",
+            "consent_to_process": True,
+            "fixture_mode": True,
+            "external_event_id": "decision-check-step0",
+        },
+    )
+    assert ing.status_code == 202
+    assert run_once(factory) is True
+    decisions = client.get("/v1/decisions").json()["items"]
+    assert len(decisions) >= 1
+    assert any("API thanh toán" in d["statement"] for d in decisions)
+    assert all(len(d["evidence"]) >= 1 for d in decisions)

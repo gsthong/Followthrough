@@ -1,17 +1,18 @@
-export type Person = { id: string; display_name: string; aliases?: string[] };
+export type Person = { id: string; display_name: string; aliases?: string[]; role?: string };
 export type Project = { id: string; name: string };
 export type Workspace = { id: string; name: string; timezone: string; automation_policy: 'observe' | 'balanced' | 'proactive' };
 export type Session = { workspace: Workspace; project: Project; person: Person; synthetic?: boolean };
-export type Task = { id: string; workspace_id: string; project_id: string; title: string; description: string; owner_id: string | null; owner_name: string | null; status: 'open' | 'in_progress' | 'blocked' | 'done' | 'cancelled'; due_date: string | null; due_precision: 'date' | 'unknown'; version: number; sync_state: string; created_at: string; updated_at: string; manual_locks: string[] };
+export type Task = { id: string; workspace_id: string; project_id: string; title: string; description: string; owner_id: string | null; owner_name: string | null; status: 'open' | 'in_progress' | 'blocked' | 'done' | 'cancelled'; due_date: string | null; due_precision: 'date' | 'unknown'; version: number; sync_state: string; created_at: string; updated_at: string; manual_locks: string[]; deadline_changes?: number; evidence_count?: number; blocking_task_ids?: string[]; drift_risk?: 'high' | 'medium' | 'none'; drift_reasons?: string[] };
 export type Evidence = { id: string; source_event_id: string; quote: string; char_start: number; char_end: number; provider: string; occurred_at: string; source_url: string | null; unavailable: boolean };
 export type TaskEvent = { id: string; operation: string; prior_version: number; new_version: number; patch: Record<string, unknown>; before: Record<string, unknown>; actor: string; created_at: string; evidence_ids: string[] };
-export type TaskDetail = Task & { evidence: Evidence[]; history: TaskEvent[]; dependencies: { id?: string; from_task?: string; to_task?: string; state?: string }[] };
+export type TaskDetail = Task & { evidence: Evidence[]; history: TaskEvent[]; dependencies: { id?: string; from_task?: string; to_task?: string; from_task_id?: string; to_task_id?: string; state?: string }[] };
 export type Proposal = { id: string; operation: string; target_id: string | null; expected_version: number | null; patch: Record<string, unknown>; evidence: Evidence[]; reason_codes: string[]; status: string; title: string; uncertainties: string[]; created_at: string };
 export type Integration = { provider: string; status: string; capabilities: string[]; message: string };
 export type Scenario = { id: string; title: string; description: string; steps: { text: string; actor_alias: string; source_type: 'manual' | 'meeting'; occurred_at: string; expected_operation: string }[] };
 export type Job = { id: string; state: string; attempts: number; error: string | null; result: { proposal_ids: string[]; task_ids: string[]; ignored: number; model_status: string } | null };
 export type Ready = { database: boolean; llm_configured: boolean; model_status: string; worker: string };
 export type Decision = { id: string; statement: string; evidence: Evidence[]; created_at: string };
+export type SourceItem = { id: string; project_id: string; provider: string; kind: string; actor_id: string | null; actor_name: string | null; occurred_at: string; received_at: string; timezone: string; text: string; fixture_mode: boolean; job: Job | null; evidence: { id: string; quote: string; char_start: number; char_end: number }[] };
 export type Brief = { due_today: Task[]; overdue: Task[]; waiting: Task[]; needs_review: number; summary: string };
 export class ApiError extends Error { constructor(public code: string, message: string, public status: number) { super(message); } }
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {

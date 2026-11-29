@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import secrets
 import time
 from collections import defaultdict, deque
-from datetime import datetime
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -17,17 +19,36 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.assistant import router as assistant_router
 from app.audio import router as audio_router
-from app.auth import create_demo, current, session_payload
+from app.auth import create_demo, current, session_payload, token_hash
 from app.config import settings
-from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, Task, get_db
+from app.db import (
+    Decision,
+    Evidence,
+    Job,
+    Person,
+    Project,
+    Proposal,
+    SessionLocal,
+    SessionToken,
+    SourceEvent,
+    Task,
+    TaskEvidence,
+    get_db,
+    now,
+)
+from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
+from app.minutes import router as minutes_router
 from app.operator_routes import router as operator_router
 from app.schemas import (
     AcceptInput,
     IngestInput,
     MutationInput,
+    PersonCreate,
+    ProjectCreate,
     SettingsInput,
+    SwitchPersonInput,
     TaskCreate,
     VersionInput,
 )
@@ -35,6 +56,7 @@ from app.serialize import (
     evidence_json,
     job_json,
     proposal_json,
+    source_event_json,
     task_detail,
     task_json,
     workspace_json,
@@ -44,7 +66,40 @@ from app.trello_routes import router as trello_setup_router
 from app.workflow import create_task, mutate, scoped, undo
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-app = FastAPI(title="FOLLOWTHROUGH", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker_task = None
+    if settings.embed_workers:
+        from app.outbox_worker import run_once as outbox_run_once
+        from app.worker import run_once as worker_run_once
+
+        async def _embedded_loop():
+            while True:
+                try:
+                    did_work = await asyncio.to_thread(worker_run_once)
+                    did_outbox = await outbox_run_once()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    did_work, did_outbox = False, False
+                if not did_work and not did_outbox:
+                    await asyncio.sleep(settings.worker_poll_seconds)
+
+        worker_task = asyncio.create_task(_embedded_loop())
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
+
+
+app = FastAPI(title="FOLLOWTHROUGH", version="0.1.0", lifespan=lifespan)
 
 
 def safe_error(status, code, request_id):
@@ -145,6 +200,8 @@ app.add_middleware(Guard)
 app.include_router(audio_router)
 app.include_router(assistant_router)
 app.include_router(operator_router)
+app.include_router(minutes_router)
+app.include_router(exports_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)
 app.include_router(telegram_setup_router)
@@ -187,7 +244,7 @@ def ready():
         "database": database,
         "llm_configured": settings.llm_configured,
         "model_status": "LIVE_CONFIGURED" if settings.llm_configured else "UNAVAILABLE",
-        "worker": "separate_process_required",
+        "worker": "embedded_active" if settings.embed_workers else "separate_process_required",
     }
 
 
@@ -208,6 +265,37 @@ def logout(context=Depends(current), db=Depends(get_db)):
     return Response(status_code=204)
 
 
+@app.post("/v1/session/switch-person")
+def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
+    if not context["workspace"].synthetic:
+        raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
+    target = scoped(db, Person, body.person_id, context["workspace"].id)
+    context["session"].person_id = target.id
+    db.commit()
+    return session_payload(db, {"workspace": context["workspace"], "person": target})
+
+
+@app.post("/v1/session/colleague-token", status_code=201)
+def colleague_token(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
+    if not context["workspace"].synthetic and context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
+    target = scoped(db, Person, body.person_id, context["workspace"].id)
+    raw_token = secrets.token_urlsafe(40)
+    db.add(
+        SessionToken(
+            token_hash=token_hash(raw_token),
+            workspace_id=context["workspace"].id,
+            person_id=target.id,
+            expires_at=now() + timedelta(hours=settings.session_ttl_hours),
+        )
+    )
+    db.commit()
+    return {
+        "token": raw_token,
+        "person": {"id": target.id, "display_name": target.display_name, "role": target.role},
+    }
+
+
 @app.get("/v1/projects")
 def projects(context=Depends(current), db=Depends(get_db)):
     return {
@@ -220,15 +308,71 @@ def projects(context=Depends(current), db=Depends(get_db)):
     }
 
 
+@app.post("/v1/projects", status_code=201)
+def project_create(body: ProjectCreate, context=Depends(current), db=Depends(get_db)):
+    existing = db.scalar(
+        select(Project).where(
+            Project.workspace_id == context["workspace"].id,
+            Project.name == body.name,
+        )
+    )
+    if existing:
+        return {"id": existing.id, "name": existing.name}
+    project = Project(workspace_id=context["workspace"].id, name=body.name)
+    db.add(project)
+    db.commit()
+    return {"id": project.id, "name": project.name}
+
+
 @app.get("/v1/people")
 def people(context=Depends(current), db=Depends(get_db)):
     return {
         "items": [
-            {"id": p.id, "display_name": p.display_name, "aliases": p.aliases}
+            {"id": p.id, "display_name": p.display_name, "aliases": p.aliases, "role": p.role}
             for p in db.scalars(
                 select(Person).where(Person.workspace_id == context["workspace"].id)
             )
         ]
+    }
+
+
+@app.post("/v1/people", status_code=201)
+def person_create(body: PersonCreate, context=Depends(current), db=Depends(get_db)):
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
+    raw_aliases = [
+        body.display_name,
+        body.display_name.lower(),
+        *[a.strip() for a in body.aliases if a and a.strip()],
+    ]
+    dedup_aliases = list(dict.fromkeys(raw_aliases))[:15]
+    rows = db.scalars(select(Person).where(Person.workspace_id == context["workspace"].id)).all()
+    existing = next(
+        (p for p in rows if p.display_name.casefold() == body.display_name.casefold()),
+        None,
+    )
+    if existing:
+        existing.aliases = list(dict.fromkeys([*(existing.aliases or []), *dedup_aliases]))[:15]
+        db.commit()
+        return {
+            "id": existing.id,
+            "display_name": existing.display_name,
+            "aliases": existing.aliases,
+            "role": existing.role,
+        }
+    person = Person(
+        workspace_id=context["workspace"].id,
+        display_name=body.display_name,
+        aliases=dedup_aliases,
+        role=body.role,
+    )
+    db.add(person)
+    db.commit()
+    return {
+        "id": person.id,
+        "display_name": person.display_name,
+        "aliases": person.aliases,
+        "role": person.role,
     }
 
 
@@ -336,18 +480,27 @@ def integrations(context=Depends(current), db=Depends(get_db)):
         capabilities = []
         if status == "connected":
             capabilities = (
-                ["read_events", "message_shortcut"] if provider == "slack" else ["read_events", "send_notification"] if provider == "telegram" else ["read_status"]
+                ["read_events", "message_shortcut", "send_notification"]
+                if provider == "slack"
+                else ["read_events", "send_notification"]
+                if provider == "telegram"
+                else ["read_status"]
             )
             if provider == "trello" and row.config.get("write_authorized"):
                 capabilities.append("write_task")
+        team_name = row.config.get("team_name") if row and isinstance(row.config, dict) else None
         items.append(
             {
                 "provider": provider,
                 "status": status,
                 "capabilities": capabilities,
-                "message": "Đã xác minh kết nối đọc; trạng thái ghi tùy kết quả từng tác vụ."
-                if status == "connected"
-                else "Chưa kết nối hoặc đã tạm dừng; không tự gửi nội dung ra ngoài.",
+                "message": (
+                    f"Đã đồng bộ trực tiếp với Slack Workspace {team_name} ({row.external_workspace_id}) qua Socket Mode."
+                    if provider == "slack" and status == "connected" and team_name
+                    else "Đã xác minh kết nối đọc; trạng thái ghi tùy kết quả từng tác vụ."
+                    if status == "connected"
+                    else "Chưa kết nối hoặc đã tạm dừng; không tự gửi nội dung ra ngoài."
+                ),
             }
         )
     return {"items": items}
@@ -374,6 +527,22 @@ def ingest(body: IngestInput, context=Depends(current), db=Depends(get_db)):
 @app.get("/v1/jobs/{job_id}")
 def job_get(job_id: str, context=Depends(current), db=Depends(get_db)):
     return job_json(scoped(db, Job, job_id, context["workspace"].id))
+
+
+@app.get("/v1/sources")
+def sources_list(
+    project_id: str | None = None,
+    context=Depends(current),
+    db=Depends(get_db),
+):
+    query = select(SourceEvent).where(SourceEvent.workspace_id == context["workspace"].id)
+    if project_id:
+        scoped(db, Project, project_id, context["workspace"].id)
+        query = query.where(SourceEvent.project_id == project_id)
+    rows = db.scalars(
+        query.order_by(SourceEvent.occurred_at.asc(), SourceEvent.received_at.asc()).limit(100)
+    ).all()
+    return {"items": [source_event_json(db, row) for row in rows if not row.data.get("removed")]}
 
 
 @app.post("/v1/jobs/{job_id}/retry")
@@ -408,6 +577,13 @@ def proposal_accept(
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
+    if context["person"].role != "admin":
+        if (
+            not proposal.target_id
+            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
+            != context["person"].id
+        ):
+            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     task = accept_proposal(
         db,
         proposal,
@@ -424,6 +600,13 @@ def proposal_reject(proposal_id: str, context=Depends(current), db=Depends(get_d
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
+    if context["person"].role != "admin":
+        if (
+            not proposal.target_id
+            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
+            != context["person"].id
+        ):
+            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     if proposal.status != "pending":
         raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
     proposal.status = "rejected"
@@ -553,6 +736,94 @@ def task_sections(task_id: str, request: Request, context=Depends(current), db=D
         request.url.path.rsplit("/", 1)[-1]
     ]
     return {"items": detail[key]}
+
+
+def _ics_escape(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+    )
+
+
+@app.get("/v1/calendar/ics")
+@app.get("/v1/calendar.ics")
+def calendar_ics(project_id: str | None = None, context=Depends(current), db=Depends(get_db)):
+    query = select(Task).where(
+        Task.workspace_id == context["workspace"].id,
+        Task.status.notin_(["cancelled"]),
+        Task.due_date.is_not(None),
+    )
+    if project_id:
+        scoped(db, Project, project_id, context["workspace"].id)
+        query = query.where(Task.project_id == project_id)
+    rows = db.scalars(query.order_by(Task.due_date.asc(), Task.updated_at.desc()).limit(200)).all()
+    stamp = now().strftime("%Y%m%dT%H%M%SZ")
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//FOLLOWTHROUGH//Canonical Commitment Ledger//VI",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        f"X-WR-CALNAME:{_ics_escape(context['workspace'].name)}",
+    ]
+    for task in rows:
+        try:
+            start_day = date.fromisoformat(task.due_date)
+        except (TypeError, ValueError):
+            continue
+        end_day = start_day + timedelta(days=1)
+        owner = db.get(Person, task.owner_id) if task.owner_id else None
+        ev_id = db.scalar(
+            select(TaskEvidence.evidence_id).where(TaskEvidence.task_id == task.id).limit(1)
+        )
+        quote = ""
+        if ev_id:
+            ev = db.get(Evidence, ev_id)
+            if ev and not ev.unavailable:
+                quote = ev.quote
+        desc_parts = [
+            f"ID: {task.id}",
+            f"Phiên bản: v{task.version}",
+            f"Trạng thái: {task.status}",
+            f"Phụ trách: {owner.display_name if owner else 'Chưa giao'}",
+        ]
+        if quote:
+            desc_parts.append(f"Bằng chứng: {quote}")
+        lines.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:{task.id}@followthrough.local",
+                f"DTSTAMP:{stamp}",
+                f"SEQUENCE:{task.version}",
+                f"DTSTART;VALUE=DATE:{start_day.strftime('%Y%m%d')}",
+                f"DTEND;VALUE=DATE:{end_day.strftime('%Y%m%d')}",
+                f"SUMMARY:{_ics_escape(task.title)}",
+                f"DESCRIPTION:{_ics_escape(' | '.join(desc_parts))}",
+                "END:VEVENT",
+            ]
+        )
+    lines.append("END:VCALENDAR")
+    folded = []
+    for line in lines:
+        part = ""
+        for char in line:
+            if len((part + char).encode("utf-8")) > 75:
+                folded.append(part)
+                part = " "
+            part += char
+        folded.append(part)
+    ics_payload = "\r\n".join(folded) + "\r\n"
+    return Response(
+        content=ics_payload,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="followthrough.ics"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.patch("/v1/settings")

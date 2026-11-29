@@ -225,3 +225,22 @@ def test_invalid_model_output_is_safe_error(workspace):
             transport=httpx.MockTransport(handler),
         )
     assert error.value.status_code == 503 and error.value.detail == "AI_RESPONSE_INVALID"
+
+
+def test_prose_with_grounded_uuid_brackets_is_rescued(workspace):
+    db, context, payload, other, task_id, evidence_id = workspace
+
+    def handler(request):
+        prose = f"Tuấn phụ trách kiểm tra lỗi timeout cổng thanh toán QR; hạn hoàn thành là ngày 30/11/2026.【{task_id}】"
+        return httpx.Response(200, json={"choices": [{"message": {"content": prose}}]})
+
+    result = ask_workspace(
+        db,
+        context,
+        AskInput(question="Ai phụ trách kiểm tra lỗi timeout?", consent_to_process=True),
+        transport=httpx.MockTransport(handler),
+    )
+    assert result.model_status == "LIVE_AI"
+    assert result.citations[0].task_id == task_id
+    assert "Tuấn phụ trách" in result.answer
+    assert task_id not in result.answer

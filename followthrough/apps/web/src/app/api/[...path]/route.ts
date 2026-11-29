@@ -6,7 +6,7 @@ const backend = () => (process.env.BACKEND_URL || 'http://127.0.0.1:8100').repla
 const failure = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message, request_id: 'web-proxy', retryable: status >= 500 } }, { status, headers: { 'Cache-Control': 'no-store' } });
 async function proxy(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const { path } = await context.params;
-  if (path.some(part => !/^[a-zA-Z0-9_-]+$/.test(part)) || !((path[0] === 'v1' && path.length > 1) || (path.length === 1 && ['health', 'ready'].includes(path[0])))) return failure(404, 'NOT_FOUND', 'Không tìm thấy chức năng này.');
+  if (path.some((part, index) => !/^[a-zA-Z0-9_-]+$/.test(part) && !(request.method === 'GET' && ((path.length === 4 && path[0] === 'v1' && path[1] === 'sources' && index === 3 && part === 'minutes.md') || (path.length === 4 && path[0] === 'v1' && path[1] === 'projects' && index === 3 && part === 'handover.md') || (path.length === 2 && path[0] === 'v1' && index === 1 && part === 'calendar.ics')))) || !((path[0] === 'v1' && path.length > 1) || (path.length === 1 && ['health', 'ready'].includes(path[0])))) return failure(404, 'NOT_FOUND', 'Không tìm thấy chức năng này.');
   const unsafe = !['GET', 'HEAD'].includes(request.method);
   const origin = request.headers.get('origin');
   const expectedOrigin = process.env.APP_BASE_URL ? new URL(process.env.APP_BASE_URL).origin : request.nextUrl.origin;
@@ -35,7 +35,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       if (typeof sessionToken !== 'string' || !sessionToken) return failure(502, 'INVALID_SESSION', 'Máy chủ chưa cấp được phiên hợp lệ.');
       delete data.token; response = NextResponse.json(data, { status: upstream.status });
       response.cookies.set('ft_session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 });
-    } else response = new NextResponse(upstream.status === 204 ? null : text, { status: upstream.status, headers: { 'Content-Type': 'application/json' } });
+    } else {
+      const contentType = upstream.headers.get('content-type') || 'application/json';
+      const outHeaders: Record<string, string> = { 'Content-Type': contentType };
+      const disposition = upstream.headers.get('content-disposition');
+      if (disposition) outHeaders['Content-Disposition'] = disposition;
+      response = new NextResponse(upstream.status === 204 ? null : text, { status: upstream.status, headers: outHeaders });
+    }
     if (logout || upstream.status === 401) response.cookies.set('ft_session', '', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 0 });
     response.headers.set('Cache-Control', 'no-store'); return response;
   } catch { return failure(502, 'BACKEND_UNAVAILABLE', 'Chưa kết nối được máy chủ. Bạn có thể thử lại; nội dung chưa gửi vẫn ở đây.'); }

@@ -1,0 +1,13 @@
+# Authorized AWS deployment state —2026-11-29
+
+Owner explicitly authorized installing Docker/Git and deploying on existingEC2 3.107.40.202, AmazonLinux2023 x86_64,2vCPU/~8GiBRAM/30GiBdisk. Read-onlyinitialinventory showedonlySSH22,emptyuserhome,nounrelatedservices. No additionalpaidAWSresourcescreated.
+
+InstalledDocker/Git. LocaldistroCompose5binaryfailedAmazonLinuxglibc; replacedwithofficialportableCompose2.40.3. ComposebuildrequiredBuildx>=0.17; officialBuildx0.29.1installedandverified. Buildsnowactualremotecommands,notclaimedruntimeuntilhealth/HTTPSchecks.
+
+Hostname selectedwithoutdomainpurchase:followthrough.3-107-40-202.sslip.io. ActualDNSresolved3.107.40.202. ThisisIP-basedthird-partyhostname,notownerdomain; availability/rate-limitnotguaranteed. Caddyactualpubliccertificateverified:externalcurlHTTPS200/certificate_verify0. Initial502fromhostnetworkupstreamweb:3100fixedto127.0.0.1:3100,thenactualpublicbrowser/session/manualtaskcompleteundoPASS. URLhttps://followthrough.3-107-40-202.sslip.io verified.
+
+Sourcebundleexplicitreviewed164files excludes.env/modelcache/rawrecordings. Copiedto/opt/followthrough/source.tar.gz, extractedunder/opt/followthrough/followthrough. PrivateconfiggeneratedstrongDBpassword/operatorAPP_SECRET andcopiedencryptedSSHstdin to0600private/runtime.env thenapp.env. No credentialsinGit/logs/report. SSHkeykeptoutsideproject0600, userwarnedpreviouschatattachmentexposure.
+
+CurrentLLM/ASRprovideron developerhostnotcloud-native. TemporarySSHreverseforward loopbackONLY remote127.0.0.1:20128→localhost20128 and8200→localhost8200, no publicmodelport. Thiscreatesexplicitlocalmachine/harnessdependency; appmustsaydegradediflocalrouterdown. Notanindependent24/7AIavailabilityclaim. Replacewithauthorizedcloudreachableproviderbeforefinalsubmission. No newpaidmodelservicewithoutapproval.
+
+ComposeAWS: Postgresloopback5544,APIloopback8100,weblocal3100,workersinternal; Caddyonlypublic80/443. No AWSfirewallchangebeyondownersecuritygrouprules. PersistentPostgres/Caddyvolumes,nodeletevolumes. ActualremoteAPIhealthy/Postgreshealthy/workersrunning. ExternalHTTPSbrowsermanualCRUD/completeundoandSecureHttpOnlycookiePASS. Actualpubliccustommeeting→LIVE_AI→taskownerAn/due02Dec/evidence+minutesPASS135.74sec,providerthroughprivateSSHtunnel. Sourceevaluation/cloud_browser.json/cloud_live.json. CleanhandoverUIrebuiltdeployed; noactualSlack/Trellotokensprovided.

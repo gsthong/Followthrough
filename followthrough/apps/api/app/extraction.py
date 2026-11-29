@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from datetime import UTC, date, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -14,17 +15,84 @@ from app.schemas import Extraction
 
 PROMPT = Path(__file__).with_name("prompt.txt").read_text(encoding="utf-8")
 
+_WEEKDAY_MAP = {
+    "hai": 0,
+    "2": 0,
+    "ba": 1,
+    "3": 1,
+    "tư": 2,
+    "4": 2,
+    "năm": 3,
+    "5": 3,
+    "sáu": 4,
+    "6": 4,
+    "bảy": 5,
+    "7": 5,
+    "chủ nhật": 6,
+    "cn": 6,
+}
+
+_TRIVIAL_ACK_RE = re.compile(
+    r"^\s*(?:ok(?:ay|ie)?|vâng|dạ|ừ|ờ|cảm ơn|thanks|thank you|đã nhận|rõ rồi|nhận thông tin|hello|hi|xin chào|chào buổi sáng)"
+    r"(?:[\s,!.]*(?:ok(?:ay|ie)?|vâng|dạ|ừ|ờ|cảm ơn|thanks|thank you|đã nhận|rõ rồi|nhận thông tin|nhé|nha|ạ|bạn|anh|chị|em|mọi người|ơi))*[.!?\s]*$",
+    re.IGNORECASE,
+)
+
+_SHARED_CLIENT: httpx.Client | None = None
+
+
+def _http_client(transport=None) -> tuple[httpx.Client, bool]:
+    global _SHARED_CLIENT
+    if transport is not None:
+        return httpx.Client(follow_redirects=False, trust_env=False, transport=transport), True
+    if _SHARED_CLIENT is None or _SHARED_CLIENT.is_closed:
+        _SHARED_CLIENT = httpx.Client(follow_redirects=False, trust_env=False)
+    return _SHARED_CLIENT, False
+
+
+def is_trivial_chitchat(text: str) -> bool:
+    stripped = text.strip()
+    if not stripped or len(stripped) > 40 or "\n" in stripped:
+        return False
+    if any(ch.isdigit() for ch in stripped):
+        return False
+    return bool(_TRIVIAL_ACK_RE.fullmatch(stripped))
+
 
 def resolve_date(raw, occurred_at, timezone):
     if not raw:
         return None, []
     anchored = occurred_at.replace(tzinfo=UTC) if occurred_at.tzinfo is None else occurred_at
     anchor = anchored.astimezone(ZoneInfo(timezone)).date()
-    normalized = raw.strip().casefold()
-    if normalized in {"mai", "ngày mai", "tomorrow"}:
+    normalized = re.sub(r"\s+", " ", raw.strip().casefold())
+    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", normalized)
+    if cleaned in {"mai", "ngày mai", "tomorrow"}:
         return (anchor + timedelta(days=1)).isoformat(), []
-    if normalized in {"hôm nay", "today"}:
+    if cleaned in {"hôm nay", "today", "trong ngày hôm nay"}:
         return anchor.isoformat(), []
+    if cleaned in {"ngày mốt", "ngày kia", "mốt", "kia"} or normalized in {"ngày mốt", "ngày kia"}:
+        return (anchor + timedelta(days=2)).isoformat(), []
+    if cleaned in {"hôm qua", "yesterday"}:
+        return (anchor - timedelta(days=1)).isoformat(), []
+    in_days = re.fullmatch(r"(?:trong\s+|sau\s+)?(\d{1,2})\s+ngày\s+(?:nữa|tới)", cleaned)
+    if in_days:
+        days = int(in_days.group(1))
+        if 1 <= days <= 60:
+            return (anchor + timedelta(days=days)).isoformat(), []
+    weekday_match = re.fullmatch(
+        r"(?:thứ\s*(hai|2|ba|3|tư|4|năm|5|sáu|6|bảy|7)|(chủ nhật|cn))(?:\s+(?:tuần này|này|tới|tuần tới|tuần sau))?",
+        cleaned,
+    )
+    if weekday_match:
+        token = weekday_match.group(1) or weekday_match.group(2)
+        target_wd = _WEEKDAY_MAP.get(token)
+        if target_wd is not None:
+            delta = (target_wd - anchor.weekday()) % 7
+            if "tuần tới" in cleaned or "tuần sau" in cleaned:
+                delta = 7 - anchor.weekday() + target_wd
+            elif delta == 0 and "tới" in cleaned:
+                delta = 7
+            return (anchor + timedelta(days=delta)).isoformat(), []
     match = re.fullmatch(
         r"(?:(?:trước|ngày|hạn|vào)\s+)*(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", normalized
     )
@@ -34,15 +102,15 @@ def resolve_date(raw, occurred_at, timezone):
             return date(int(year or anchor.year), int(month), int(day)).isoformat(), []
         except ValueError:
             pass
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", normalized):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cleaned):
         try:
-            return date.fromisoformat(normalized).isoformat(), []
+            return date.fromisoformat(cleaned).isoformat(), []
         except ValueError:
             pass
     return None, [f"Cần làm rõ thời hạn: {raw[:120]}"]
 
 
-def extract_live(source, people, tasks, transport=None):
+def extract_live(source, people, tasks, transport=None, memory=None):
     if not settings.llm_configured:
         raise ValueError("AI_UNAVAILABLE")
     parsed = urlsplit(settings.llm_base_url)
@@ -55,6 +123,8 @@ def extract_live(source, people, tasks, transport=None):
         or parsed.fragment
     ):
         raise ValueError("INVALID_PROVIDER_CONFIG")
+    if is_trivial_chitchat(source.text):
+        return Extraction(items=[], decisions=[], ignored=1)
     context = {
         "source": {
             "id": source.id,
@@ -77,10 +147,11 @@ def extract_live(source, people, tasks, transport=None):
             for t in tasks
         ],
     }
+    context["conversation_memory"] = memory or {"sources": [], "task_history": []}
     payload = {
         "model": settings.llm_model,
         "temperature": 0,
-        "max_tokens": 5000,
+        "max_tokens": 3000,
         "messages": [
             {"role": "system", "content": PROMPT},
             {
@@ -102,10 +173,10 @@ def extract_live(source, people, tasks, transport=None):
         payload["messages"][0]["content"] += " Required JSON schema: " + json.dumps(
             Extraction.model_json_schema()
         )
-    import time
 
     deadline = time.monotonic() + settings.llm_timeout_seconds
-    with httpx.Client(follow_redirects=False, trust_env=False, transport=transport) as client:
+    client, should_close = _http_client(transport)
+    try:
         for attempt in range(2):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -146,4 +217,7 @@ def extract_live(source, people, tasks, transport=None):
                         "content": "Previous output failed schema validation. Return a fresh valid JSON object only; do not add fields.",
                     }
                 )
+    finally:
+        if should_close:
+            client.close()
     raise ValueError("AI_INVALID_OUTPUT")
