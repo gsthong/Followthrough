@@ -215,3 +215,127 @@ def test_asymmetric_candidates_ranks_matching_task_first_in_long_transcript(cont
     )
     ranked = candidates(db, source)
     assert ranked[0].id == target.id
+
+
+def test_resolve_person_ref_handles_honorifics_and_folded_vietnamese(context):
+    from app.db import Person
+    from app.engine import _resolve_person_ref
+
+    db, payload, source = context
+    people = {
+        p.id: p
+        for p in db.scalars(select(Person).where(Person.workspace_id == payload["workspace"]["id"]))
+    }
+    an = next(p for p in people.values() if p.display_name == "An")
+    tuan = next(p for p in people.values() if p.display_name == "Tuấn")
+    assert _resolve_person_ref("Anh An", people) == an.id
+    assert _resolve_person_ref("@an", people) == an.id
+    assert _resolve_person_ref("Tuan", people) == tuan.id
+    assert _resolve_person_ref("Người Lạ", people) is None
+
+    item = candidate(source, owner_ref="Anh An")
+    result = process_extraction(db, source, Extraction(items=[item]))
+    assert len(result["task_ids"]) == 1
+    assert db.get(Task, result["task_ids"][0]).owner_id == an.id
+
+
+def test_drift_risk_and_blocker_telemetry_computed_in_task_json(context):
+    from app.serialize import task_json
+    from app.workflow import add_dependency, create_task
+
+    db, payload, _ = context
+    blocker = create_task(
+        db,
+        payload["workspace"]["id"],
+        payload["project"]["id"],
+        {"title": "Cung cấp log webhook"},
+        "manual:test",
+    )
+    dependent = create_task(
+        db,
+        payload["workspace"]["id"],
+        payload["project"]["id"],
+        {"title": "Vá lỗi VietQR"},
+        "manual:test",
+    )
+    db.flush()
+    add_dependency(db, payload["workspace"]["id"], dependent.id, blocker.id)
+    mutate(
+        db,
+        payload["workspace"]["id"],
+        blocker.id,
+        blocker.version,
+        {"due_date": "2026-11-29"},
+        "manual:test",
+        manual=True,
+    )
+    mutate(
+        db,
+        payload["workspace"]["id"],
+        blocker.id,
+        blocker.version,
+        {"due_date": "2026-11-30"},
+        "manual:test",
+        manual=True,
+    )
+    data = task_json(db, blocker)
+    assert data["deadline_changes"] == 2
+    assert data["blocking_task_ids"] == [dependent.id]
+    assert data["drift_risk"] == "high"
+    assert any("Dời hạn 2 lần" in r for r in data["drift_reasons"])
+
+
+def test_persona_switch_colleague_token_and_calendar_ics_endpoints():
+    from fastapi.testclient import TestClient
+    from sqlalchemy.pool import StaticPool
+
+    from app.db import get_db
+    from app.main import app
+
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(engine, expire_on_commit=False)
+    with factory() as db:
+        payload = create_demo(db)
+
+    def override():
+        with factory() as db:
+            yield db
+
+    app.dependency_overrides[get_db] = override
+    try:
+        with TestClient(app, raise_server_exceptions=False) as client:
+            client.headers["Authorization"] = "Bearer " + payload["token"]
+            people = client.get("/v1/people").json()["items"]
+            an = next(p for p in people if p.get("display_name") == "An")
+            switched = client.post("/v1/session/switch-person", json={"person_id": an["id"]})
+            assert switched.status_code == 200
+            assert switched.json()["person"]["id"] == an["id"]
+
+            minted = client.post("/v1/session/colleague-token", json={"person_id": an["id"]})
+            assert minted.status_code == 201
+            colleague_tok = minted.json()["token"]
+
+            created = client.post(
+                "/v1/tasks",
+                json={
+                    "project_id": payload["project"]["id"],
+                    "title": "Đối soát VietQR cuối ngày",
+                    "due_date": "2026-11-30",
+                },
+            )
+            assert created.status_code == 201
+
+            ics = client.get(
+                "/v1/calendar/ics", headers={"Authorization": f"Bearer {colleague_tok}"}
+            )
+            assert ics.status_code == 200
+            assert "text/calendar" in ics.headers["content-type"]
+            assert "BEGIN:VCALENDAR" in ics.text
+            assert "SUMMARY:Đối soát VietQR cuối ngày" in ics.text
+            assert "DTSTART;VALUE=DATE:20261130" in ics.text
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()

@@ -1,6 +1,28 @@
 # FOLLOWTHROUGH project state
 
-Updated 2026-11-28 Asia/Ho_Chi_Minh. Execution owner lead. Full 265 line 54,726 bytes master spec read/copied with SHA256 3ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFORE pipeline replaced, recoverable on archive/before c684bd5. Active branch `nth` (branched from `origin/followthrough` `b71cb86`; local UI exploration preserved on `design/human-ui` `1ecf632`).
+Updated 2026-11-29 Asia/Ho_Chi_Minh. Execution owner lead. Full 265 line 54,726 bytes master spec read/copied with SHA256 3ffad8f86845b656d6ec4bd0cdd58f0fa8c1d78d62eb4e11787430923a8a96cb. BEFORE pipeline replaced, recoverable on archive/before c684bd5. Active branch `nth` (branched from `origin/followthrough` `b71cb86`; local UI exploration preserved on `design/human-ui` `1ecf632`).
+
+## Continuation round 11 — Collaboration, Identity, Drift Telemetry, Version Time-Travel, Calendar & Embedded Cloud Mode on `nth`
+- **Upgrade 1 (Vietnamese Speaker & Owner Identity Resolver):**
+  - Added `_HONORIFIC_RE` and `_resolve_person_ref()` in `followthrough/apps/api/app/engine.py` (wired into `process_extraction()` for `item.owner_ref` and `patch.get("owner_id")`) to strip Vietnamese honorifics (`Anh`, `Chị`, `Bạn`, `Em`, `Cô`, `Chú`, `Bác`, `Sếp`, `@`) and match accented/folded names & aliases deterministically to a single unambiguous workspace `Person.id`.
+- **Upgrade 2 (1-Click Persona Switcher, Independent Colleague Session Token & Live Multi-Tab Sync):**
+  - Added `SwitchPersonInput` (`schemas.py`), `"role": person.role` in `session_payload()` (`auth.py`) and `/v1/people` (`main.py`), plus `POST /v1/session/switch-person` and `POST /v1/session/colleague-token` (`main.py`).
+  - Added `switchPerson`, `issueColleagueToken`, and 4.5s visible-tab polling sync in `followthrough/apps/web/src/components/workspace.tsx`, plus `.persona-switcher` controls (`<select aria-label="Đổi góc nhìn thành viên">` and `Mã đồng nghiệp`) in `followthrough/apps/web/src/components/shell.tsx` (hidden on mobile <= 1000px in `globals.css`).
+- **Upgrade 3 (Commitment Drift & Blocker Chain Telemetry):**
+  - Extended `task_json()` in `followthrough/apps/api/app/serialize.py` with `deadline_changes`, `evidence_count`, `blocking_task_ids`, `drift_risk` (`high | medium | none`), and `drift_reasons`, plus `to_task` in `task_detail()`.
+  - Surfaced `.drift-badge` and `evidence_count` on `followthrough/apps/web/src/components/task-card.tsx` and `.drift-alert-strip` on `followthrough/apps/web/src/app/page.tsx`.
+- **Upgrade 4 (Interactive Version Time-Travel Inspector):**
+  - Added `.version-timetravel` (`v1..vN`) and `.timetravel-banner` in `followthrough/apps/web/src/components/task-detail.tsx` to inspect historical task snapshots (`title`, `owner`, `due_date`, `status`, `actor`, `timestamp`) and linked verbatim quotes at any past version.
+- **Upgrade 5 (RFC 5545 `.ics` Calendar Export):**
+  - Added `GET /v1/calendar/ics` and `GET /v1/calendar.ics` in `followthrough/apps/api/app/main.py` emitting `text/calendar` events with canonical `UID`, `SEQUENCE`, `DTSTART`/`DTEND`, owner, and verbatim evidence quotes; updated `followthrough/apps/web/src/app/api/[...path]/route.ts` to preserve upstream `Content-Type` and `Content-Disposition`, and added `Tải lịch (.ics)` buttons in `followthrough/apps/web/src/app/page.tsx` and `followthrough/apps/web/src/app/tasks/page.tsx`.
+- **Upgrade 6 (All-in-One Embedded Cloud Mode):**
+  - Added `embed_workers: bool = False` in `followthrough/apps/api/app/config.py` and FastAPI `lifespan` in `followthrough/apps/api/app/main.py` to run `worker.run_once()` and `outbox_worker.run_once()` inside the API process when enabled, with `/ready` reporting `"embedded_active"`.
+- **Actual Verification Commands & Results on `nth`:**
+  - `python -m ruff check followthrough/apps/api/app followthrough/apps/api/tests` -> **All checks passed!**.
+  - `$env:LLM_BASE_URL=""; $env:LLM_API_KEY=""; $env:LLM_MODEL=""; $env:TEST_DATABASE_URL="postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough"; python -m pytest followthrough/apps/api/tests followthrough/connectors/tests -q` -> **123 passed, 1 warning in 11.65s** (includes 3 real Postgres tests in `test_postgres.py` plus 3 new tests in `test_engine_security.py`: `test_resolve_person_ref_handles_honorifics_and_folded_vietnamese`, `test_drift_risk_and_blocker_telemetry_computed_in_task_json`, `test_persona_switch_colleague_token_and_calendar_ics_endpoints`).
+  - `npm --prefix followthrough/apps/web run typecheck` -> **PASS (0 errors)**.
+  - `npm --prefix followthrough/apps/web run build` -> **PASS (Next.js 16.4.6 Turbopack, 12/12 routes compiled)**.
+  - Note: Existing Docker stack containers were not rebuilt/re-smoked during this turn; rebuild `docker compose -f followthrough/compose.yaml up -d --build` if testing inside containers.
 
 ## Continuation round 9 — Engineering upgrades on branch `nth` (Backend reliability, latency, candidate shortlisting, stored conversation stream & trust UX)
 - **Upgrade 1 (Deterministic Quote Span Anchor Repair & Vietnamese Relative Dates):**

@@ -95,6 +95,6 @@ def session_payload(db, context):
     return {
         "workspace": workspace_json(workspace),
         "project": {"id": project.id, "name": project.name},
-        "person": {"id": person.id, "display_name": person.display_name},
+        "person": {"id": person.id, "display_name": person.display_name, "role": person.role},
         "synthetic": workspace.synthetic,
     }

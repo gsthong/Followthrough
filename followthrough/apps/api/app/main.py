@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import secrets
 import time
 from collections import defaultdict, deque
-from datetime import datetime
+from contextlib import asynccontextmanager
+from datetime import date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -17,9 +19,23 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.assistant import router as assistant_router
 from app.audio import router as audio_router
-from app.auth import create_demo, current, session_payload
+from app.auth import create_demo, current, session_payload, token_hash
 from app.config import settings
-from app.db import Decision, Job, Person, Project, Proposal, SessionLocal, SourceEvent, Task, get_db
+from app.db import (
+    Decision,
+    Evidence,
+    Job,
+    Person,
+    Project,
+    Proposal,
+    SessionLocal,
+    SessionToken,
+    SourceEvent,
+    Task,
+    TaskEvidence,
+    get_db,
+    now,
+)
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
 from app.operator_routes import router as operator_router
@@ -30,6 +46,7 @@ from app.schemas import (
     PersonCreate,
     ProjectCreate,
     SettingsInput,
+    SwitchPersonInput,
     TaskCreate,
     VersionInput,
 )
@@ -46,7 +63,40 @@ from app.trello_routes import router as trello_setup_router
 from app.workflow import create_task, mutate, scoped, undo
 
 logging.getLogger("httpx").setLevel(logging.WARNING)
-app = FastAPI(title="FOLLOWTHROUGH", version="0.1.0")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    worker_task = None
+    if settings.embed_workers:
+        from app.outbox_worker import run_once as outbox_run_once
+        from app.worker import run_once as worker_run_once
+
+        async def _embedded_loop():
+            while True:
+                try:
+                    did_work = await asyncio.to_thread(worker_run_once)
+                    did_outbox = await outbox_run_once()
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    did_work, did_outbox = False, False
+                if not did_work and not did_outbox:
+                    await asyncio.sleep(settings.worker_poll_seconds)
+
+        worker_task = asyncio.create_task(_embedded_loop())
+    try:
+        yield
+    finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            try:
+                await worker_task
+            except asyncio.CancelledError:
+                pass
+
+
+app = FastAPI(title="FOLLOWTHROUGH", version="0.1.0", lifespan=lifespan)
 
 
 def safe_error(status, code, request_id):
@@ -188,7 +238,7 @@ def ready():
         "database": database,
         "llm_configured": settings.llm_configured,
         "model_status": "LIVE_CONFIGURED" if settings.llm_configured else "UNAVAILABLE",
-        "worker": "separate_process_required",
+        "worker": "embedded_active" if settings.embed_workers else "separate_process_required",
     }
 
 
@@ -207,6 +257,33 @@ def logout(context=Depends(current), db=Depends(get_db)):
     db.delete(context["session"])
     db.commit()
     return Response(status_code=204)
+
+
+@app.post("/v1/session/switch-person")
+def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
+    target = scoped(db, Person, body.person_id, context["workspace"].id)
+    context["session"].person_id = target.id
+    db.commit()
+    return session_payload(db, {"workspace": context["workspace"], "person": target})
+
+
+@app.post("/v1/session/colleague-token", status_code=201)
+def colleague_token(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
+    target = scoped(db, Person, body.person_id, context["workspace"].id)
+    raw_token = secrets.token_urlsafe(40)
+    db.add(
+        SessionToken(
+            token_hash=token_hash(raw_token),
+            workspace_id=context["workspace"].id,
+            person_id=target.id,
+            expires_at=now() + timedelta(hours=settings.session_ttl_hours),
+        )
+    )
+    db.commit()
+    return {
+        "token": raw_token,
+        "person": {"id": target.id, "display_name": target.display_name, "role": target.role},
+    }
 
 
 @app.get("/v1/projects")
@@ -241,7 +318,7 @@ def project_create(body: ProjectCreate, context=Depends(current), db=Depends(get
 def people(context=Depends(current), db=Depends(get_db)):
     return {
         "items": [
-            {"id": p.id, "display_name": p.display_name, "aliases": p.aliases}
+            {"id": p.id, "display_name": p.display_name, "aliases": p.aliases, "role": p.role}
             for p in db.scalars(
                 select(Person).where(Person.workspace_id == context["workspace"].id)
             )
@@ -267,7 +344,12 @@ def person_create(body: PersonCreate, context=Depends(current), db=Depends(get_d
     if existing:
         existing.aliases = list(dict.fromkeys([*(existing.aliases or []), *dedup_aliases]))[:15]
         db.commit()
-        return {"id": existing.id, "display_name": existing.display_name, "aliases": existing.aliases}
+        return {
+            "id": existing.id,
+            "display_name": existing.display_name,
+            "aliases": existing.aliases,
+            "role": existing.role,
+        }
     person = Person(
         workspace_id=context["workspace"].id,
         display_name=body.display_name,
@@ -276,7 +358,12 @@ def person_create(body: PersonCreate, context=Depends(current), db=Depends(get_d
     )
     db.add(person)
     db.commit()
-    return {"id": person.id, "display_name": person.display_name, "aliases": person.aliases}
+    return {
+        "id": person.id,
+        "display_name": person.display_name,
+        "aliases": person.aliases,
+        "role": person.role,
+    }
 
 
 @app.get("/v1/tasks")
@@ -627,6 +714,87 @@ def task_sections(task_id: str, request: Request, context=Depends(current), db=D
         request.url.path.rsplit("/", 1)[-1]
     ]
     return {"items": detail[key]}
+
+
+def _ics_escape(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+    )
+
+
+@app.get("/v1/calendar/ics")
+@app.get("/v1/calendar.ics")
+def calendar_ics(
+    project_id: str | None = None, context=Depends(current), db=Depends(get_db)
+):
+    query = select(Task).where(
+        Task.workspace_id == context["workspace"].id,
+        Task.status.notin_(["cancelled"]),
+        Task.due_date.is_not(None),
+    )
+    if project_id:
+        scoped(db, Project, project_id, context["workspace"].id)
+        query = query.where(Task.project_id == project_id)
+    rows = db.scalars(query.order_by(Task.due_date.asc(), Task.updated_at.desc()).limit(200)).all()
+    stamp = now().strftime("%Y%m%dT%H%M%SZ")
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//FOLLOWTHROUGH//Canonical Commitment Ledger//VI",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        f"X-WR-CALNAME:{_ics_escape(context['workspace'].name)}",
+    ]
+    for task in rows:
+        try:
+            start_day = date.fromisoformat(task.due_date)
+        except (TypeError, ValueError):
+            continue
+        end_day = start_day + timedelta(days=1)
+        owner = db.get(Person, task.owner_id) if task.owner_id else None
+        ev_id = db.scalar(
+            select(TaskEvidence.evidence_id).where(TaskEvidence.task_id == task.id).limit(1)
+        )
+        quote = ""
+        if ev_id:
+            ev = db.get(Evidence, ev_id)
+            if ev and not ev.unavailable:
+                quote = ev.quote
+        desc_parts = [
+            f"ID: {task.id}",
+            f"Phiên bản: v{task.version}",
+            f"Trạng thái: {task.status}",
+            f"Phụ trách: {owner.display_name if owner else 'Chưa giao'}",
+        ]
+        if quote:
+            desc_parts.append(f"Bằng chứng: {quote}")
+        lines.extend(
+            [
+                "BEGIN:VEVENT",
+                f"UID:{task.id}@followthrough.local",
+                f"DTSTAMP:{stamp}",
+                f"SEQUENCE:{task.version}",
+                f"DTSTART;VALUE=DATE:{start_day.strftime('%Y%m%d')}",
+                f"DTEND;VALUE=DATE:{end_day.strftime('%Y%m%d')}",
+                f"SUMMARY:{_ics_escape(task.title)}",
+                f"DESCRIPTION:{_ics_escape(' | '.join(desc_parts))}",
+                "END:VEVENT",
+            ]
+        )
+    lines.append("END:VCALENDAR")
+    ics_payload = "\r\n".join(lines) + "\r\n"
+    return Response(
+        content=ics_payload,
+        media_type="text/calendar; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="followthrough.ics"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.patch("/v1/settings")

@@ -88,6 +88,10 @@ class AcceptInput(Strict):
     patch: TaskPatch | None = None
 
 
+class SwitchPersonInput(Strict):
+    person_id: str = Field(min_length=1, max_length=36)
+
+
 class SettingsInput(Strict):
     automation_policy: Literal["observe", "balanced", "proactive"]
 

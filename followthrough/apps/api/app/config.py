@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     job_max_attempts: int = 3
     rate_limit_per_minute: int = 60
     demo_sessions_per_minute: int = Field(default=10, ge=1, le=100)
+    embed_workers: bool = False
 
     @property
     def llm_configured(self):

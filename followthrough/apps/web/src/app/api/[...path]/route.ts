@@ -35,7 +35,13 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       if (typeof sessionToken !== 'string' || !sessionToken) return failure(502, 'INVALID_SESSION', 'Máy chủ chưa cấp được phiên hợp lệ.');
       delete data.token; response = NextResponse.json(data, { status: upstream.status });
       response.cookies.set('ft_session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 });
-    } else response = new NextResponse(upstream.status === 204 ? null : text, { status: upstream.status, headers: { 'Content-Type': 'application/json' } });
+    } else {
+      const contentType = upstream.headers.get('content-type') || 'application/json';
+      const outHeaders: Record<string, string> = { 'Content-Type': contentType };
+      const disposition = upstream.headers.get('content-disposition');
+      if (disposition) outHeaders['Content-Disposition'] = disposition;
+      response = new NextResponse(upstream.status === 204 ? null : text, { status: upstream.status, headers: outHeaders });
+    }
     if (logout || upstream.status === 401) response.cookies.set('ft_session', '', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 0 });
     response.headers.set('Cache-Control', 'no-store'); return response;
   } catch { return failure(502, 'BACKEND_UNAVAILABLE', 'Chưa kết nối được máy chủ. Bạn có thể thử lại; nội dung chưa gửi vẫn ở đây.'); }

@@ -18,6 +18,41 @@ def _fold_vi(text: str) -> str:
     ).replace("đ", "d")
 
 
+_HONORIFIC_RE = re.compile(
+    r"^(?:anh|chị|chi|bạn|ban|em|ông|ong|bà|ba|mr\.?|ms\.?|mrs\.?|dr\.?|@)\s+",
+    re.IGNORECASE,
+)
+
+
+def _resolve_person_ref(raw_ref: str | None, people: dict[str, Person]) -> str | None:
+    """Resolve UUID or Vietnamese honorific/alias reference to one unambiguous Person.id."""
+    if not raw_ref or not raw_ref.strip():
+        return None
+    if raw_ref in people:
+        return raw_ref
+    cleaned = _HONORIFIC_RE.sub("", raw_ref.strip().lstrip("@")).strip()
+    cand_low = cleaned.casefold()
+    cand_fold = _fold_vi(cleaned)
+    if not cand_low:
+        return None
+    exact_matches = []
+    folded_matches = []
+    for person in people.values():
+        names = [person.display_name, *(person.aliases or [])]
+        norm_names = [n.strip().lstrip("@") for n in names if isinstance(n, str) and n.strip()]
+        if any(n.casefold() == cand_low for n in norm_names):
+            exact_matches.append(person.id)
+        elif any(_fold_vi(n) == cand_fold for n in norm_names):
+            folded_matches.append(person.id)
+    if len(exact_matches) == 1:
+        return exact_matches[0]
+    if len(exact_matches) > 1:
+        return None
+    if len(folded_matches) == 1:
+        return folded_matches[0]
+    return None
+
+
 def _tokens(text: str) -> list[str]:
     return [tok for tok in re.findall(r"[\w]+", text.casefold()) if len(tok) >= 2]
 
@@ -295,10 +330,19 @@ def process_extraction(db, source, extraction):
             operation = "CANCEL" if target else "ASK_CLARIFICATION"
         if operation == "CREATE" and item.owner_ref is None and not patch.get("owner_id"):
             uncertainties.append("Chưa xác minh người phụ trách; không tự gán cho người gửi.")
-        if item.owner_ref and item.owner_ref not in people:
-            uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
-        elif item.owner_ref:
-            patch["owner_id"] = item.owner_ref
+        if item.owner_ref is not None:
+            resolved_owner = _resolve_person_ref(item.owner_ref, people)
+            if resolved_owner is None:
+                uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
+            else:
+                patch["owner_id"] = resolved_owner
+        if patch.get("owner_id") and patch["owner_id"] not in people:
+            resolved_patch_owner = _resolve_person_ref(patch["owner_id"], people)
+            if resolved_patch_owner is None:
+                patch.pop("owner_id")
+                uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
+            else:
+                patch["owner_id"] = resolved_patch_owner
         # Model dates are never authority: only anchored raw source expression may set a date.
         patch.pop("due_date", None)
         if item.deadline_raw:
@@ -330,9 +374,6 @@ def process_extraction(db, source, extraction):
             uncertainties.append("Cần xác định công việc được nhắc đến.")
         if operation == "LINK_EVIDENCE":
             patch = {}
-        if patch.get("owner_id") and patch["owner_id"] not in people:
-            patch.pop("owner_id")
-            uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
         if target and any(key in target.manual_locks for key in patch):
             uncertainties.append("Trường đã được sửa thủ công; cần người dùng xem xét xung đột.")
         if item.dependency_task_id:
