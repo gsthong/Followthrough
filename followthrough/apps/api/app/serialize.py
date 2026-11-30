@@ -162,6 +162,7 @@ def proposal_json(db, proposal):
         for k in (
             "id",
             "operation",
+            "project_id",
             "target_id",
             "expected_version",
             "patch",

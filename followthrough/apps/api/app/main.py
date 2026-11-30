@@ -36,12 +36,14 @@ from app.db import (
     get_db,
     now,
 )
+from app.dependency_routes import router as dependency_router
 from app.discord_bot import router as discord_router
 from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
 from app.minutes import router as minutes_router
 from app.operator_routes import router as operator_router
+from app.project_graph import router as project_graph_router
 from app.schemas import (
     AcceptInput,
     IngestInput,
@@ -205,6 +207,8 @@ app.include_router(operator_router)
 app.include_router(minutes_router)
 app.include_router(exports_router)
 app.include_router(discord_router)
+app.include_router(dependency_router)
+app.include_router(project_graph_router)
 app.include_router(team_brief_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)

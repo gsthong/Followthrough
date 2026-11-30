@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useHub } from './workspace';
 import { Icon } from './icons';
 import { SessionImport } from './session-import';
-export const navigation = [ ['/', 'Hôm nay', 'today'], ['/inbox', 'Inbox AI', 'inbox'], ['/tasks', 'Công việc', 'tasks'], ['/assistant', 'Trợ lý', 'spark'], ['/projects', 'Dự án', 'projects'], ['/meetings', 'Cuộc họp', 'meetings'], ['/decisions', 'Quyết định', 'decisions'], ['/integrations', 'Kết nối', 'integrations'], ['/settings', 'Cài đặt', 'settings'] ];
+export const navigation = [ ['/', 'Hôm nay', 'today'], ['/inbox', 'Inbox AI', 'inbox'], ['/tasks', 'Công việc', 'tasks'], ['/workflow', 'Luồng công việc', 'projects'], ['/assistant', 'Trợ lý', 'spark'], ['/projects', 'Dự án', 'projects'], ['/meetings', 'Cuộc họp', 'meetings'], ['/decisions', 'Quyết định', 'decisions'], ['/integrations', 'Kết nối', 'integrations'], ['/settings', 'Cài đặt', 'settings'] ];
 export function Shell({ children }: { children: React.ReactNode }) {
   const hub = useHub(); const pathname = usePathname(); const router = useRouter(); const [menu, setMenu] = useState(false); const [resetPrompt, setResetPrompt] = useState(false);
   const handleNav = async (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
