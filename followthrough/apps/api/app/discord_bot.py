@@ -265,7 +265,15 @@ async def send_results(client, factory=SessionLocal):
             .order_by(Job.next_run)
             .limit(100)
         ).all()
-        for job in jobs:
+        for candidate in jobs:
+            job = db.scalar(
+                select(Job)
+                .where(Job.id == candidate.id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+            if job is None:
+                continue
             result = dict(job.result or {})
             if result.get("discord_delivery"):
                 continue
@@ -304,13 +312,45 @@ async def send_results(client, factory=SessionLocal):
                 task = scoped(db, Task, tid, job.workspace_id)
                 lines.append(f"{task.title} | {task.status} | ID {task.id} | v{task.version}")
             try:
-                await client.send_message(source.channel_id, "\n".join(lines)[:1900])
+                await client.send_message(
+                    source.channel_id,
+                    "\n".join(lines)[:1900],
+                    nonce=job.id.replace("-", "")[:25],
+                )
                 job.result = {**result, "discord_delivery": "sent"}
             except Exception:
                 job.result = {**result, "discord_delivery": "uncertain"}
             db.commit()
             return True
     return False
+
+
+def normalize_sdk_message(message):
+    """Keep provenance flags without copying forwarded snapshots/private history."""
+    if message.guild is None or message.author.bot:
+        return None
+    data = {
+        "id": str(message.id),
+        "guild_id": str(message.guild.id),
+        "channel_id": str(message.channel.id),
+        "content": message.content,
+        "timestamp": message.created_at.isoformat(),
+        "author": {"id": str(message.author.id), "bot": message.author.bot},
+    }
+    webhook_id = getattr(message, "webhook_id", None)
+    if webhook_id is not None:
+        data["webhook_id"] = str(webhook_id)
+    reference = getattr(message, "reference", None)
+    if reference is not None:
+        reference_type = getattr(reference, "type", 0)
+        data["message_reference"] = {
+            "type": getattr(reference_type, "value", reference_type),
+            "message_id": str(reference.message_id) if reference.message_id else None,
+        }
+    # Snapshots establish forward provenance even when reference metadata is sparse.
+    if getattr(message, "message_snapshots", None):
+        data["message_reference"] = {**data.get("message_reference", {}), "type": 1}
+    return {"t": "MESSAGE_CREATE", "d": data}
 
 
 def main():
@@ -354,21 +394,9 @@ def main():
 
     @bot.event
     async def on_message(message):
-        if message.guild is None or message.author.bot:
-            return
-        await deliver(
-            {
-                "t": "MESSAGE_CREATE",
-                "d": {
-                    "id": str(message.id),
-                    "guild_id": str(message.guild.id),
-                    "channel_id": str(message.channel.id),
-                    "content": message.content,
-                    "timestamp": message.created_at.isoformat(),
-                    "author": {"id": str(message.author.id), "bot": message.author.bot},
-                },
-            }
-        )
+        payload = normalize_sdk_message(message)
+        if payload is not None:
+            await deliver(payload)
 
     @bot.event
     async def on_raw_message_edit(payload):

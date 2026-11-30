@@ -9,9 +9,10 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const require=createRequire(path.join(root,'apps/web/package.json'));
 const{chromium}=require('@playwright/test');
 const baseURL=process.env.DEMO_BASE_URL||'http://127.0.0.1:3100';
+const audioFile=process.env.DEMO_AUDIO_FILE||'/tmp/followthrough-public-jfk-release.wav';
 const localVerified=process.argv.includes('--record-local-verified');
 const execute=process.argv.includes('--run-authorized-live')||localVerified;
-if(!execute){console.log('Ready only. Actual live recording requires lead signal, then: node followthrough/scripts/record_demo.mjs --run-authorized-live');process.exit(0);}
+if(!execute){console.log('Ready only. After lead signal use --record-local-verified for actual CPU ASR + labeled fixture workflow, or --run-authorized-live for separately authorized live inference. DEMO_AUDIO_FILE selects the approved public sample.');process.exit(0);}
 const target=new URL(baseURL);if(!['127.0.0.1','localhost'].includes(target.hostname))throw new Error('Recording restricted to explicitly authorized local product URL.');
 const run=path.join(root,'submission','recordings',new Date().toISOString().replace(/[:.]/g,'-'));
 await mkdir(run,{recursive:true});
@@ -36,12 +37,12 @@ const localFlow=async()=>{
  const setting=await page.request.patch(`${baseURL}/api/v1/settings`,{data:{automation_policy:'observe'},headers:{Origin:target.origin}});if(!setting.ok())throw new Error('Cannot enable review policy.');
  await goto('/capture');await page.getByRole('tab',{name:'Biên bản cuộc họp'}).click();
  const status=await page.request.get(`${baseURL}/api/v1/audio/status`);if(!status.ok()||!(await status.json()).configured)throw new Error('Actual local ASR is not configured.');
- await page.locator('.audio-capture').scrollIntoViewIfNeeded();await page.locator('.audio-consents input').nth(0).check();await page.locator('.audio-consents input').nth(1).check();await page.getByLabel('Tệp âm thanh',{exact:true}).setInputFiles('/tmp/followthrough-public-jfk.wav');mark('Âm thanh mẫu công khai JFK, không phải ghi âm cuộc họp riêng. Upload và phiên âm CPU thực; bản chép lời chưa tạo công việc.');await pause(3000);
+ await page.locator('.audio-capture').scrollIntoViewIfNeeded();await page.locator('.audio-consents input').nth(0).check();await page.locator('.audio-consents input').nth(1).check();await page.getByLabel('Tệp âm thanh',{exact:true}).setInputFiles(audioFile);mark('Âm thanh mẫu công khai JFK, không phải ghi âm cuộc họp riêng. Upload và phiên âm CPU thực; bản chép lời chưa tạo công việc.');await pause(3000);
  const asrResponse=page.waitForResponse(response=>response.url().endsWith('/api/v1/meetings/audio'),{timeout:Math.min(35000,remaining())});await page.getByRole('button',{name:'Gửi phiên âm',exact:true}).click();const asr=await asrResponse;if(!asr.ok())throw new Error('Actual CPU ASR upload failed.');const transcript=await asr.json();if(transcript.model_status!=='LIVE_ASR'||transcript.ingested!==false||!transcript.text?.trim())throw new Error('Actual ASR did not return editable transcript.');await visible(page.locator('.audio-notice'));await page.locator('#capture-text').scrollIntoViewIfNeeded();await pause(5000);
  mark('Tách biệt: văn bản ASR thực ở trên; phần tiếp theo chọn kịch bản giả lập cố định DEMO_FIXTURE để chứng minh vòng đời công việc, không gọi LLM.');
  let canonical=null;
  for(let index=0;index<5;index++){
-   await goto('/capture');await page.getByLabel('Chọn kịch bản').selectOption('payment-api-lifecycle');await page.locator('.scenario-step').nth(index).click();await page.locator('.fixture-indicator').scrollIntoViewIfNeeded();await visible(page.locator('.fixture-indicator'));await pause(1800);await page.locator('.capture-editor>.consent-box input').check();await page.getByRole('button',{name:'Chạy bước mẫu đã chọn'}).click();
+   await goto('/capture');await page.getByRole('combobox',{name:'Chọn kịch bản',exact:true}).selectOption('payment-api-lifecycle');await page.locator('.scenario-step').nth(index).click();await page.locator('.fixture-indicator').scrollIntoViewIfNeeded();await visible(page.locator('.fixture-indicator'));await pause(1800);await page.locator('.capture-editor>.consent-box input').check();await page.getByRole('button',{name:'Chạy bước mẫu đã chọn'}).click();
    await page.locator('.job-card>div:first-child>strong').filter({hasText:'Đã xử lý'}).waitFor({state:'visible',timeout:Math.min(12000,remaining())});await goto('/inbox');await visible(page.getByRole('heading',{name:'Inbox AI',exact:true}));
    const pending=page.locator('.proposal-card').filter({has:page.getByRole('button',{name:'Duyệt thay đổi'})}).first();
    if(await pending.count()){await pending.scrollIntoViewIfNeeded();await pause(1800);await pending.getByRole('button',{name:'Duyệt thay đổi'}).click();await visible(page.getByRole('dialog'));const id=await page.getByTestId('canonical-id').innerText();if(canonical&&id!==canonical)throw new Error('Fixture lifecycle changed canonical task ID.');canonical=id;await pause(1500);await page.getByRole('button',{name:'Đóng chi tiết'}).click();}
@@ -50,6 +51,7 @@ const localFlow=async()=>{
  if(!canonical)throw new Error('No canonical fixture task created.');
  await goto('/tasks');await page.locator(`[data-task-id="${canonical}"]`).click();await visible(page.getByRole('dialog'));await page.getByRole('dialog').getByRole('button',{name:/Nguồn \(/}).click();await pause(4500);await page.getByRole('dialog').getByRole('button',{name:/Lịch sử \(/}).click();await pause(4500);await page.getByRole('button',{name:'Hoàn tác',exact:true}).click();await page.getByRole('dialog').locator('.drawer-title>.status-badge').filter({hasText:'Đang chờ'}).waitFor({state:'visible',timeout:8000});await pause(3000);await page.getByRole('button',{name:'Đóng chi tiết'}).click();
  mark('Cùng ID: tạo, đổi hạn, gắn nguồn, bị chặn, duyệt hoàn thành và hoàn tác; đây là kiểm tra quy trình bằng kịch bản cố định, không chứng minh chất lượng LLM.');
+ await goto('/workflow');await visible(page.getByRole('heading',{name:'Luồng công việc',exact:true}));await visible(page.getByRole('heading',{name:'Phụ thuộc & nguồn của cùng công việc',exact:true}));mark('Sơ đồ thực từ công việc trong dự án: hiển thị nguồn và trạng thái đã lưu. Không bịa quan hệ phụ thuộc; chỉ hiện quan hệ có dữ liệu.');await page.getByRole('heading',{name:'Phụ thuộc & nguồn của cùng công việc',exact:true}).scrollIntoViewIfNeeded();await pause(6000);
  await goto('/integrations');await visible(page.getByRole('heading',{name:'Nơi hội thoại gặp công việc.'}));await pause(6000);mark('Kết nối hiển thị trạng thái thật. Không giả Telegram, Slack hay Trello đã cài; chưa có token bot thật.');await goto('/tasks');await visible(page.getByRole('heading',{name:'Công việc',exact:true}));const tail=Math.max(0,130000-elapsed());if(tail)await pause(tail);
 };
 try{

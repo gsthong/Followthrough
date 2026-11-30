@@ -1,6 +1,6 @@
 {
   "completed": true,
-  "duration_seconds": 129.92,
+  "duration_seconds": 129.96,
   "actual_browser_recording": true,
   "mode": "LOCAL_CPU_ASR_AND_DEMO_FIXTURE",
   "speed": 1,
@@ -18,43 +18,47 @@
   "failure": null,
   "chapters": [
     {
-      "at_ms": 10,
+      "at_ms": 6,
       "caption": "BẢN GHI QUY TRÌNH CỤC BỘ: ASR thực trên CPU; trích xuất cam kết dùng DEMO_FIXTURE cố định, không phải live LLM."
     },
     {
-      "at_ms": 9523,
+      "at_ms": 9631,
       "caption": "Âm thanh mẫu công khai JFK, không phải ghi âm cuộc họp riêng. Upload và phiên âm CPU thực; bản chép lời chưa tạo công việc."
     },
     {
-      "at_ms": 23906,
+      "at_ms": 22194,
       "caption": "Tách biệt: văn bản ASR thực ở trên; phần tiếp theo chọn kịch bản giả lập cố định DEMO_FIXTURE để chứng minh vòng đời công việc, không gọi LLM."
     },
     {
-      "at_ms": 32372,
+      "at_ms": 31195,
       "caption": "Bước 1/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
     },
     {
-      "at_ms": 41258,
+      "at_ms": 39742,
       "caption": "Bước 2/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
     },
     {
-      "at_ms": 50756,
+      "at_ms": 48193,
       "caption": "Bước 3/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
     },
     {
-      "at_ms": 60290,
+      "at_ms": 58334,
       "caption": "Bước 4/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
     },
     {
-      "at_ms": 69790,
+      "at_ms": 68092,
       "caption": "Bước 5/5 đã qua API/worker thật với DEMO_FIXTURE; chưa kết nối ứng dụng nhắn tin bên ngoài."
     },
     {
-      "at_ms": 83521,
+      "at_ms": 81677,
       "caption": "Cùng ID: tạo, đổi hạn, gắn nguồn, bị chặn, duyệt hoàn thành và hoàn tác; đây là kiểm tra quy trình bằng kịch bản cố định, không chứng minh chất lượng LLM."
     },
     {
-      "at_ms": 90041,
+      "at_ms": 82602,
+      "caption": "Sơ đồ thực từ công việc trong dự án: hiển thị nguồn và trạng thái đã lưu. Không bịa quan hệ phụ thuộc; chỉ hiện quan hệ có dữ liệu."
+    },
+    {
+      "at_ms": 95573,
       "caption": "Kết nối hiển thị trạng thái thật. Không giả Telegram, Slack hay Trello đã cài; chưa có token bot thật."
     }
   ]

@@ -8,23 +8,23 @@
       "step": 1,
       "source_type": "meeting",
       "operation": "CREATE",
-      "task_id": "cc4993eb-ffb9-44cd-964c-c76a3862ba6f",
+      "task_id": "036e5879-fbb2-4cf0-bdbe-731e70797ecb",
       "title": "Viết tài liệu quy trình BCD cho bản thử nghiệm",
-      "owner_id": "9bfc48fb-c38b-4f33-8eba-7972a18d5492",
+      "owner_id": "215888b7-a467-456e-a872-bda0af2e2229",
       "version": 1,
-      "evidence_count": 1,
-      "latency_seconds": 49.21
+      "evidence_count": 2,
+      "latency_seconds": 62.24
     },
     {
       "step": 2,
       "source_type": "manual",
       "operation": "PATCH",
-      "task_id": "cc4993eb-ffb9-44cd-964c-c76a3862ba6f",
+      "task_id": "036e5879-fbb2-4cf0-bdbe-731e70797ecb",
       "title": "Viết tài liệu quy trình TEF cho bản thử nghiệm",
-      "owner_id": "9bfc48fb-c38b-4f33-8eba-7972a18d5492",
+      "owner_id": "215888b7-a467-456e-a872-bda0af2e2229",
       "version": 2,
-      "evidence_count": 2,
-      "latency_seconds": 41.06
+      "evidence_count": 3,
+      "latency_seconds": 35.79
     }
   ],
   "limitations": "Two authored live semantic correction messages; not independent150eventbenchmark."

@@ -22,6 +22,8 @@ oauth_config:
   scopes:
     bot:
       - channels:history
+      - channels:read
+      - users:read
       - app_mentions:read
       - commands
       - chat:write

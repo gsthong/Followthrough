@@ -134,7 +134,9 @@ def extract_live(source, people, tasks, transport=None, memory=None):
             "timezone": source.timezone,
             "project_id": source.project_id,
         },
-        "people": [{"id": p.id, "name": p.display_name, "aliases": p.aliases} for p in people],
+        "people": [
+            {"id": p.id, "name": p.display_name, "aliases": p.aliases} for p in people[:100]
+        ],
         "task_shortlist": [
             {
                 "id": t.id,
@@ -147,7 +149,28 @@ def extract_live(source, people, tasks, transport=None, memory=None):
             for t in tasks
         ],
     }
-    context["conversation_memory"] = memory or {"sources": [], "task_history": []}
+    context["conversation_memory"] = {**(memory or {"sources": [], "task_history": []})}
+    context["conversation_memory"]["sources"] = list(
+        context["conversation_memory"].get("sources", [])
+    )
+    context["conversation_memory"]["task_history"] = list(
+        context["conversation_memory"].get("task_history", [])
+    )
+    # Keep current source intact; bound retrieved context to avoid unbounded latency/token cost.
+    budget = 64 * 1024
+    for section, key in (
+        (context["conversation_memory"], "task_history"),
+        (context["conversation_memory"], "sources"),
+        (context, "task_shortlist"),
+        (context, "people"),
+    ):
+        while (
+            section[key]
+            and len(json.dumps(context, ensure_ascii=False, default=str).encode()) > budget
+        ):
+            section[key].pop(0 if key in {"task_history", "sources"} else -1)
+    if len(json.dumps(context, ensure_ascii=False, default=str).encode()) > budget:
+        raise ValueError("AI_CONTEXT_LIMIT")
     payload = {
         "model": settings.llm_model,
         "temperature": 0,
