@@ -7,7 +7,7 @@ import os
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from app.auth import current
 from app.db import (
@@ -25,6 +25,7 @@ from app.db import (
     Workspace,
     get_db,
 )
+from app.delivery import claim, expire_stale_claims, undelivered
 from app.ingestion import enqueue
 from app.integration_bridge import admin, operator_grant
 from app.schemas import IngestInput
@@ -258,10 +259,30 @@ def ingest_event(event, factory=SessionLocal):
 
 async def send_results(client, factory=SessionLocal):
     with factory() as db:
+        expire_stale_claims(db, "discord", "discord_delivery")
+        # Filter claimed/delivered and undeliverable jobs in SQL; otherwise the oldest
+        # 100 already-handled jobs fill the window and new results are never sent.
+        deliverable_route = exists().where(
+            ChannelRoute.workspace_id == Job.workspace_id,
+            ChannelRoute.provider == "discord",
+            ChannelRoute.channel_id == SourceEvent.channel_id,
+            ChannelRoute.enabled.is_(True),
+        )
+        connected = exists().where(
+            IntegrationConnection.workspace_id == Job.workspace_id,
+            IntegrationConnection.provider == "discord",
+            IntegrationConnection.status == "connected",
+        )
         jobs = db.scalars(
             select(Job)
             .join(SourceEvent, SourceEvent.id == Job.source_event_id)
-            .where(SourceEvent.provider == "discord", Job.state.in_(["succeeded", "failed"]))
+            .where(
+                SourceEvent.provider == "discord",
+                Job.state.in_(["succeeded", "failed"]),
+                undelivered("discord_delivery"),
+                deliverable_route,
+                connected,
+            )
             .order_by(Job.next_run)
             .limit(100)
         ).all()
@@ -295,7 +316,7 @@ async def send_results(client, factory=SessionLocal):
             )
             if not connection or not route:
                 continue
-            result["discord_delivery"] = "inflight"
+            result = claim(result, "discord_delivery")
             job.result = result
             db.commit()
             lines = [

@@ -86,7 +86,9 @@ def coordination(db, context, project_id, *, today=None):
     by_id = {task.id: task for task in rows}
     waiting = defaultdict(list)
     for edge in dependencies:
-        if by_id[edge.to_task_id].status not in {"done", "cancelled"}:
+        # Same rule as the project graph: only done satisfies a prerequisite; a
+        # cancelled prerequisite keeps the dependent waiting until a human reviews it.
+        if by_id[edge.to_task_id].status != "done":
             waiting[edge.from_task_id].append(edge.to_task_id)
     evidence_ids = defaultdict(list)
     if ids:

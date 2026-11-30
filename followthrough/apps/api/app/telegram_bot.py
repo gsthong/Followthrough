@@ -10,7 +10,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from app.auth import current
 from app.db import (
@@ -27,6 +27,7 @@ from app.db import (
     Workspace,
     get_db,
 )
+from app.delivery import claim, expire_stale_claims, undelivered
 from app.ingestion import enqueue
 from app.integration_bridge import admin, operator_grant
 from app.schemas import IngestInput
@@ -358,10 +359,31 @@ async def send_results(client, factory=SessionLocal):
     from followthrough_connectors.telegram import proposal_keyboard, task_keyboard
 
     with factory() as db:
+        expire_stale_claims(db, "telegram", "telegram_delivery")
+        # Filter claimed/delivered and undeliverable jobs in SQL; otherwise the oldest
+        # 100 already-handled jobs fill the window and new results are never sent.
+        connected = exists().where(
+            IntegrationConnection.workspace_id == Job.workspace_id,
+            IntegrationConnection.provider == "telegram",
+            IntegrationConnection.external_workspace_id == SourceEvent.channel_id,
+            IntegrationConnection.status == "connected",
+        )
+        deliverable_route = exists().where(
+            ChannelRoute.workspace_id == Job.workspace_id,
+            ChannelRoute.provider == "telegram",
+            ChannelRoute.channel_id == SourceEvent.channel_id,
+            ChannelRoute.enabled.is_(True),
+        )
         jobs = db.scalars(
             select(Job)
             .join(SourceEvent, Job.source_event_id == SourceEvent.id)
-            .where(SourceEvent.provider == "telegram", Job.state.in_(["succeeded", "failed"]))
+            .where(
+                SourceEvent.provider == "telegram",
+                Job.state.in_(["succeeded", "failed"]),
+                undelivered("telegram_delivery"),
+                connected,
+                deliverable_route,
+            )
             .order_by(Job.next_run)
             .limit(100)
         ).all()
@@ -391,7 +413,7 @@ async def send_results(client, factory=SessionLocal):
             if not route:
                 continue
             # At-most-once result notice: unknown send must not be repeated on restart.
-            result["telegram_delivery"] = "inflight"
+            result = claim(result, "telegram_delivery")
             job.result = result
             db.commit()
             lines = [

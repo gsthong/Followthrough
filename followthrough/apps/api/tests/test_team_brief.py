@@ -132,3 +132,31 @@ def test_dependency_blocking_and_workload_are_counts_not_capacity(workspace):
     assert blocked["waiting_on_task_ids"] == [rows[1].id]
     assert sum(row["counts"]["open"] for row in result["workload"]) == 3
     assert "không phải điểm năng suất" in result["notice"]
+
+
+def test_cancelled_prerequisite_keeps_dependent_blocked_like_graph(workspace):
+    from app.project_graph import build_graph
+
+    db, context, payload = workspace
+    rows = list(db.scalars(select(Task).where(Task.workspace_id == payload["workspace"]["id"])))
+    dependent, prerequisite = rows[0], rows[1]
+    db.add(
+        Dependency(
+            workspace_id=dependent.workspace_id,
+            from_task_id=dependent.id,
+            to_task_id=prerequisite.id,
+            state="confirmed",
+        )
+    )
+    dependent.status = "open"
+    prerequisite.status = "cancelled"
+    db.flush()
+    result = coordination(db, context, payload["project"]["id"])
+    blocked = next(row for row in result["blocked"] if row["id"] == dependent.id)
+    assert blocked["waiting_on_task_ids"] == [prerequisite.id]
+    graph = build_graph(db, context, payload["project"]["id"])
+    assert dependent.id in graph["analysis"]["blocked_task_ids"]
+    prerequisite.status = "done"
+    db.flush()
+    result = coordination(db, context, payload["project"]["id"])
+    assert dependent.id not in {row["id"] for row in result["blocked"]}
