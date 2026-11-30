@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHub } from '@/components/workspace';
 import { Icon } from '@/components/icons';
 import { dateOnly, todayDate } from '@/lib/api';
@@ -28,7 +28,7 @@ const kindText: Record<HrActivity['kind'], string> = { created: 'Tạo việc', 
 export default function HrDashboard() {
   const hub = useHub();
   const [sourceId, setSourceId] = useState('sample');
-  const [data, setData] = useState<HrDataset | null>(null);
+  const [rawData, setData] = useState<HrDataset | null>(null); const [loadedScope, setLoadedScope] = useState(''); const requestVersion = useRef(0);
   const [error, setError] = useState('');
   const [person, setPerson] = useState('all');
   const [tab, setTab] = useState<'all' | HrStatus>('all');
@@ -36,12 +36,15 @@ export default function HrDashboard() {
   const source = sources.find(item => item.id === sourceId) || sampleSource;
   const canUseWorkspace = !!hub.session;
 
+  const scope = `${source.id}:${hub.session?.workspace.id || 'public'}:${hub.session?.person.id || 'anonymous'}:${hub.generation}`;
   useEffect(() => {
-    if (source.id === 'workspace' && !canUseWorkspace) { setSourceId('sample'); return; }
+    const current = ++requestVersion.current;
+    if (source.id === 'workspace' && !canUseWorkspace) { setData(null); setSourceId('sample'); return; }
     const controller = new AbortController(); setError(''); setData(null); setPerson('all'); setShown(PAGE);
-    source.load(controller.signal).then(result => { if (!controller.signal.aborted) setData(result); }).catch(err => { if (!controller.signal.aborted) setError((err as Error).message || 'Chưa tải được dữ liệu.'); });
-    return () => controller.abort();
-  }, [source, canUseWorkspace, hub.generation]);
+    source.load(controller.signal).then(result => { if (!controller.signal.aborted && current === requestVersion.current) { setData(result); setLoadedScope(scope); } }).catch(err => { if (!controller.signal.aborted && current === requestVersion.current) setError((err as Error).message || 'Chưa tải được dữ liệu.'); });
+    return () => { requestVersion.current++; controller.abort(); };
+  }, [source, canUseWorkspace, hub.generation, hub.session?.workspace.id, hub.session?.person.id, scope]);
+  const data = loadedScope === scope ? rawData : null;
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -86,7 +89,7 @@ export default function HrDashboard() {
       <div><div className="eyebrow">DÀNH CHO NHÂN SỰ · CHỈ XEM</div><h1>Ai đang làm gì, việc đến đâu.</h1><p>Toàn cảnh hoạt động của nhóm theo thời gian và theo từng người. Trang này chỉ đọc, không thay đổi công việc nào.</p></div>
       <div className="hr-source" role="group" aria-label="Nguồn dữ liệu">{sources.map(item => { const disabled = item.id === 'workspace' && !canUseWorkspace; return <button key={item.id} type="button" className={sourceId === item.id ? 'active' : ''} aria-pressed={sourceId === item.id} disabled={disabled} title={disabled ? 'Mở không gian làm việc để xem dữ liệu thật' : item.description} onClick={() => setSourceId(item.id)}>{item.label}</button>; })}</div>
     </div>
-    {data?.isSample && <div className="hr-sample-banner" role="note"><span className="tag lilac">DỮ LIỆU MẪU</span><span>Nhóm và hoạt động dưới đây là hư cấu, dùng để xem trước khi kết nối Slack, Discord, Trello thật.</span></div>}
+    {data?.isSample && <div className="hr-sample-banner" role="note"><span className="tag lilac">DỮ LIỆU MẪU</span><span>{source.id === 'workspace' ? 'Dữ liệu giả lập từ workspace dùng thử, không phải hồ sơ nhân viên thật.' : 'Nhóm và hoạt động dưới đây là hư cấu, dùng để xem trước khi kết nối Slack, Discord, Trello thật.'}</span></div>}
     {error && <div className="error-box" role="alert">{error}</div>}
     {!data && !error && <div className="loading"><span className="spinner"/>Đang tải dữ liệu…</div>}
     {data && view && <>

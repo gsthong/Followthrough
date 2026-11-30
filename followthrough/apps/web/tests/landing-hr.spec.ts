@@ -1,34 +1,19 @@
-import { test, expect, type Page } from '@playwright/test';
-// SIMULATED: no backend. Every /api call answers 401 (no session), which is what a
-// first-time visitor sees. Checks public product page and HR dashboard sample source.
-async function noBackend(page: Page) {
-  await page.route('**/api/**', route => route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ error: { code: 'AUTH_REQUIRED', message: 'Chưa đăng nhập.' } }) }));
-}
-const noOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-
-test('SIMULATED product page renders without workspace chrome or session', async ({ page }) => {
-  await noBackend(page);
-  await page.goto('/gioi-thieu');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Đừng để việc trôi đi');
-  await expect(page.locator('.sidebar')).toHaveCount(0);
-  for (const id of ['cach-hoat-dong', 'vong-doi', 'tinh-huong', 'trang-thai']) await expect(page.locator(`#${id}`)).toBeVisible();
-  await expect(page.locator('.lp-lifecycle li')).toHaveCount(5);
-  await expect(page.getByText('DEMO_FIXTURE', { exact: false }).first()).toBeVisible();
-  expect(await noOverflow(page)).toBe(true);
-});
-
-test('SIMULATED HR dashboard shows who did what and every task status from sample data', async ({ page }) => {
-  await noBackend(page);
-  await page.goto('/nhan-su');
-  await expect(page.locator('.hr-sample-banner')).toContainText('DỮ LIỆU MẪU');
-  await expect(page.getByRole('button', { name: 'Không gian hiện tại' })).toBeDisabled();
-  await expect(page.locator('.hr-stats strong')).toHaveText(['5', '5', '4']);
-  await expect(page.locator('.hr-person:not(.hr-unassigned)')).toHaveCount(6);
-  await expect(page.locator('.hr-unassigned')).toContainText('Viết hướng dẫn cho thành viên mới');
-  await page.getByRole('tab', { name: /Đã xong/ }).click();
-  await expect(page.locator('.hr-row:not(.hr-head)')).toHaveCount(4);
-  await page.locator('.hr-filter select').selectOption('p-an');
-  await expect(page.locator('.hr-event')).toHaveCount(7);
-  await expect(page.locator('.hr-event-body strong').first()).toHaveText('Nguyễn An');
-  expect(await noOverflow(page)).toBe(true);
+import {test,expect,type Page} from '@playwright/test';
+const noOverflow=(page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+async function noBackend(page:Page){await page.route('**/api/**',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:{code:'AUTH_REQUIRED',message:'Chưa đăng nhập.'}})}));}
+// Preserved baseline checks from integrated PR; explicitly simulated no-session transport.
+test('SIMULATED product page renders without workspace chrome or session',async({page})=>{await noBackend(page);await page.goto('/gioi-thieu');await expect(page.getByRole('heading',{level:1})).toContainText('Đừng để việc trôi đi');await expect(page.locator('.sidebar')).toHaveCount(0);for(const id of ['cach-hoat-dong','vong-doi','tinh-huong','trang-thai'])await expect(page.locator(`#${id}`)).toBeVisible();await expect(page.locator('.lp-lifecycle li')).toHaveCount(5);await expect(page.getByText('DEMO_FIXTURE',{exact:false}).first()).toBeVisible();expect(await noOverflow(page)).toBe(true);});
+test('SIMULATED HR dashboard shows who did what and every task status from sample data',async({page})=>{await noBackend(page);await page.goto('/nhan-su');await expect(page.locator('.hr-sample-banner')).toContainText('DỮ LIỆU MẪU');await expect(page.getByRole('button',{name:'Không gian hiện tại'})).toBeDisabled();await expect(page.locator('.hr-stats strong')).toHaveText(['5','5','4']);await expect(page.locator('.hr-person:not(.hr-unassigned)')).toHaveCount(6);await expect(page.locator('.hr-unassigned')).toContainText('Viết hướng dẫn cho thành viên mới');await page.getByRole('tab',{name:/Đã xong/}).click();await expect(page.locator('.hr-row:not(.hr-head)')).toHaveCount(4);await page.locator('.hr-filter select').selectOption('p-an');await expect(page.locator('.hr-event')).toHaveCount(7);await expect(page.locator('.hr-event-body strong').first()).toHaveText('Nguyễn An');expect(await noOverflow(page)).toBe(true);});
+test('public marketing and HR sample do not create a session or mutate private data',async({page})=>{const writes:string[]=[];page.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method())&&request.url().includes('/api/'))writes.push(request.method());});await page.goto('/gioi-thieu');await expect(page.getByRole('heading',{level:1})).toContainText('Đừng để việc trôi đi');await page.getByRole('link',{name:'Xem bảng theo dõi cho HR'}).click();await expect(page.getByRole('heading',{name:'Ai đang làm gì, việc đến đâu.'})).toBeVisible();await expect(page.locator('.hr-sample-banner')).toContainText('hư cấu');await expect(page.getByRole('button',{name:'Không gian hiện tại',exact:true})).toBeDisabled();expect(writes).toEqual([]);expect(await noOverflow(page)).toBe(true);});
+// SIMULATED identity switch reproduces same-tab private-scope change without real tokens or external calls.
+test('SIMULATED HR scope change clears prior tenant and labels demo workspace synthetic',async({page})=>{
+ let workspace='a';let synthetic=true;
+ const currentSession=()=>({workspace:{id:workspace,name:`Workspace ${workspace}`,timezone:'Asia/Ho_Chi_Minh',automation_policy:'observe'},project:{id:`p-${workspace}`,name:'Dự án thử'},person:{id:`u-${workspace}`,display_name:'Người thử',role:'admin'},synthetic});
+ const task=(id=workspace)=>({id:`t-${id}`,workspace_id:id,project_id:`p-${id}`,title:id==='a'?'NỘI DUNG WORKSPACE A':'NỘI DUNG WORKSPACE B',description:'Kiểm thử hư cấu',owner_id:null,owner_name:null,status:'open',due_date:null,due_precision:'unknown',version:1,sync_state:'not_connected',created_at:'2026-11-30T00:00:00Z',updated_at:'2026-11-30T00:00:00Z',manual_locks:[]});
+ await page.route('**/api/**',async route=>{const path=new URL(route.request().url()).pathname;const body=path==='/api/v1/session'?currentSession():path==='/api/v1/projects'?{items:[currentSession().project]}:path==='/api/v1/people'?{items:[currentSession().person]}:path==='/api/v1/tasks'?{items:[task()]}:path.startsWith('/api/v1/tasks/t-')?{...task(),evidence:[],history:[],dependencies:[]}:path==='/api/v1/briefs/today'?{due_today:[],overdue:[],waiting:[],needs_review:0,summary:'Mô phỏng'}:path==='/api/ready'?{database:true,llm_configured:false,model_status:'UNAVAILABLE',worker:'SIMULATED'}:{items:[]};return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});});
+ await page.goto('/nhan-su');await page.getByRole('button',{name:'Không gian hiện tại',exact:true}).click();await expect(page.locator('.hr-table')).toContainText('NỘI DUNG WORKSPACE A');await expect(page.locator('.hr-sample-banner')).toContainText('Dữ liệu giả lập từ workspace');
+ workspace='b';synthetic=false;
+ // A normal Hub poll exposes new identity; HR must reload within that new scope.
+ await expect.poll(async()=>await page.locator('.workspace-label strong').innerText(),{timeout:12000}).toBe('Workspace b');
+ await expect(page.locator('.hr-table')).not.toContainText('NỘI DUNG WORKSPACE A');await expect(page.locator('.hr-table')).toContainText('NỘI DUNG WORKSPACE B');await expect(page.locator('.hr-sample-banner')).toHaveCount(0);
 });

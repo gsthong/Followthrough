@@ -62,7 +62,7 @@ def test_feedback_claim_committed_before_send_and_second_worker_skips(tmp_path):
     class Fake:
         calls = 0
 
-        async def send_message(self, channel, content, *, nonce):
+        async def send_message(self, channel, content, *, nonce, components=None):
             self.calls += 1
             assert nonce == job_id.replace("-", "")[:25]
             with factory() as observer:

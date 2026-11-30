@@ -1,7 +1,7 @@
 // Real data adapter: reads the signed-in workspace's canonical tasks and their history
 // through the existing read-only API. Slack/Discord/Telegram/Trello activity reaches this
 // source automatically once connected, because every channel updates the same tasks.
-import { api, type Evidence, type Person, type Task, type TaskDetail, type TaskEvent } from '@/lib/api';
+import { api, type Evidence, type Person, type Task, type TaskDetail, type TaskEvent, type Session } from '@/lib/api';
 import type { HrActivity, HrActivityKind, HrChannel, HrDataset, HrSource, HrStatus, HrTask } from './types';
 
 const MAX_TASKS = 40;
@@ -65,8 +65,8 @@ export const workspaceSource: HrSource = {
   description: 'Công việc và lịch sử thật của không gian đang đăng nhập',
   isSample: false,
   async load(signal) {
-    const [{ items: tasks }, { items: persons }] = await Promise.all([
-      api<{ items: Task[] }>('/v1/tasks', { signal }),
+    const [session, { items: tasks }, { items: persons }] = await Promise.all([
+      api<Session>('/v1/session', { signal }), api<{ items: Task[] }>('/v1/tasks', { signal }),
       api<{ items: Person[] }>('/v1/people', { signal }),
     ]);
     const names = new Map(persons.map(person => [person.id, person.display_name]));
@@ -86,10 +86,10 @@ export const workspaceSource: HrSource = {
     const hrTasks: HrTask[] = tasks.map(task => ({ id: task.id, title: task.title, ownerId: task.owner_id, status: statusOf(task), waiting: task.status === 'blocked', dueDate: task.due_date, updatedAt: task.updated_at }));
     const truncated = tasks.length > MAX_TASKS;
     const dataset: HrDataset = {
-      label: 'Không gian hiện tại', isSample: false,
+      label: 'Không gian hiện tại', isSample: session.synthetic === true,
       people: persons.map(person => ({ id: person.id, name: person.display_name, role: person.role === 'admin' ? 'Quản lý' : undefined })),
       tasks: hrTasks, activities,
-      note: truncated ? `Dòng thời gian lấy lịch sử của ${MAX_TASKS} việc cập nhật gần nhất trong tổng số ${tasks.length} việc. Số liệu trạng thái tính trên tất cả công việc.` : 'Dữ liệu thật của không gian đang đăng nhập. Chỉ đọc, không thay đổi gì.',
+      note: `${session.synthetic ? 'Dữ liệu giả lập từ workspace dùng thử, không phải hồ sơ nhân viên thật.' : 'Dữ liệu của không gian được cấp quyền, không phải đánh giá hiệu suất nhân sự.'} ${truncated ? `Dòng thời gian lấy lịch sử của ${MAX_TASKS} việc cập nhật gần nhất trong ${tasks.length} việc API trả về; số liệu chỉ tính trên danh sách API trả về.` : 'Chỉ đọc danh sách công việc API trả về, không thay đổi gì.'}`,
     };
     return dataset;
   },

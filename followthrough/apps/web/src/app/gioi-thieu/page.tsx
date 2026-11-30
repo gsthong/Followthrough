@@ -67,7 +67,7 @@ const status = [
   },
 ];
 
-const principles = ['Mọi thay đổi đều có câu gốc để đối chiếu', 'Không tự gửi tin nhắn hay sửa dữ liệu bên ngoài', 'Mỗi không gian làm việc tách biệt hoàn toàn', 'Phải đồng ý trước khi xử lý ghi âm'];
+const principles = ['Mọi thay đổi đều có câu gốc để đối chiếu', 'Không tự gửi tin nhắn hay sửa dữ liệu bên ngoài', 'Truy cập dữ liệu được giới hạn theo quyền trong từng không gian', 'Phải đồng ý trước khi xử lý ghi âm'];
 
 export default function Landing() {
   const hub = useHub(); const router = useRouter(); const [failed, setFailed] = useState(false);
@@ -92,7 +92,7 @@ export default function Landing() {
           <p className="lp-lead">FOLLOWTHROUGH đọc biên bản họp và tin nhắn nhóm, ghi lại ai nhận việc gì, hạn khi nào, kèm đúng câu nói làm bằng chứng. Khi cuộc trò chuyện thay đổi, chính công việc đó được cập nhật, không sinh bản sao.</p>
           <div className="lp-actions">{cta('Mở không gian dùng thử')}<a className="button secondary lp-cta" href="#vong-doi">Xem một việc qua 5 lần thay đổi</a></div>
           {failed && <p className="lp-error" role="alert">Chưa mở được không gian dùng thử. Máy chủ có thể đang tạm nghỉ, hãy thử lại sau ít phút.</p>}
-          <small className="lp-fine">Không cần tài khoản · Dữ liệu giả lập · Không gửi gì ra ngoài</small>
+          <small className="lp-fine">Không cần tài khoản · Dữ liệu mẫu được gắn nhãn · Xử lý AI/ghi âm cần sự đồng ý riêng</small>
         </div>
         <div className="lp-hero-card panel" aria-label="Ví dụ một công việc qua nhiều nguồn">
           <div className="lp-card-head"><span className="tag indigo">MỘT CÔNG VIỆC</span><span className="lp-card-id">cùng một mã định danh</span></div>

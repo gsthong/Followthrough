@@ -324,19 +324,27 @@ async def send_results(client, factory=SessionLocal):
                 if job.state == "succeeded"
                 else "Chưa xử lý được cam kết; mở Hub để xem lỗi."
             ]
+            from followthrough_connectors.discord import buttons
+
+            components = None
             for pid in result.get("proposal_ids", [])[:3]:
                 proposal = scoped(db, Proposal, pid, job.workspace_id)
+                if proposal.status == "pending" and components is None:
+                    components = buttons(proposal.id, proposal.expected_version or 0, proposal=True)
                 lines.append(
                     f"{proposal.operation}: {proposal.title} — {proposal.status} | ID {proposal.id}"
                 )
             for tid in result.get("task_ids", [])[:3]:
                 task = scoped(db, Task, tid, job.workspace_id)
                 lines.append(f"{task.title} | {task.status} | ID {task.id} | v{task.version}")
+                if components is None:
+                    components = buttons(task.id, task.version, proposal=False)
             try:
                 await client.send_message(
                     source.channel_id,
                     "\n".join(lines)[:1900],
                     nonce=job.id.replace("-", "")[:25],
+                    components=components,
                 )
                 job.result = {**result, "discord_delivery": "sent"}
             except Exception:
@@ -412,6 +420,65 @@ def main():
             await asyncio.to_thread(ingest_event, event)
         except Exception:
             pass
+
+    @bot.event
+    async def on_interaction(interaction):
+        if interaction.type != discord.InteractionType.component or interaction.guild_id is None:
+            return
+        data = interaction.data or {}
+        value = data.get("custom_id", "")
+        if not isinstance(value, str) or len(value) > 100:
+            return
+        # Acknowledge promptly; canonical mutation remains authorized by mapped chat identity.
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            parts = value.split(":")
+            if len(parts) != 3:
+                raise HTTPException(422, "INVALID_MESSENGER_ACTION")
+
+            def review():
+                from app.messenger_actions import apply_action
+
+                with SessionLocal() as db:
+                    context = context_for(
+                        db,
+                        {
+                            "guild_id": str(interaction.guild_id),
+                            "channel_id": str(interaction.channel_id),
+                            "user_id": str(interaction.user.id),
+                            "kind": "interaction",
+                        },
+                    )
+                    if context is None:
+                        raise HTTPException(403, "CHANNEL_OR_USER_NOT_ENROLLED")
+                    model = Proposal if parts[0] in {"a", "r"} else Task
+                    subject = scoped(db, model, parts[1], context["workspace"].id)
+                    if subject.project_id != context["route"].project_id:
+                        raise HTTPException(403, "PROJECT_ROUTE_REQUIRED")
+                    result = apply_action(
+                        db,
+                        context["workspace"].id,
+                        context["person"],
+                        parts[0],
+                        parts[1],
+                        parts[2],
+                        "discord",
+                    )
+                    db.commit()
+                    return result["message"]
+
+            answer = await asyncio.to_thread(review)
+        except HTTPException as exc:
+            answer = (
+                "Không có quyền thao tác trong kênh này."
+                if exc.status_code == 403
+                else "Dữ liệu đã đổi hoặc thao tác chưa hợp lệ; hãy kiểm tra phiên bản mới."
+            )
+        except Exception:
+            answer = "Chưa xử lý được thao tác. Không có thành công giả được ghi nhận."
+        await interaction.followup.send(
+            answer[:1900], ephemeral=True, allowed_mentions=discord.AllowedMentions.none()
+        )
 
     @bot.event
     async def on_message(message):

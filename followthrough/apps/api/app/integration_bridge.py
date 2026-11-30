@@ -437,19 +437,7 @@ class SlackBridge:
                         )
                     )
                     actor_id = identity.person_id if identity else None
-                prefix_match = re.match(r"^\s*([A-Za-zÀ-ỹ0-9_.\- ]{2,25})\s*:", text or "")
-                if prefix_match:
-                    prefix_name = prefix_match.group(1).strip().casefold()
-                    for candidate_person in db.scalars(
-                        select(Person).where(Person.workspace_id == workspace.id)
-                    ):
-                        aliases = [
-                            candidate_person.display_name.casefold(),
-                            *(a.casefold() for a in (candidate_person.aliases or [])),
-                        ]
-                        if prefix_name in aliases:
-                            actor_id = candidate_person.id
-                            break
+                # Text speaker labels are evidence, never authenticated actor authority.
                 stamp = (
                     datetime.fromtimestamp(float(occurred_at), UTC)
                     if isinstance(occurred_at, (float, int))

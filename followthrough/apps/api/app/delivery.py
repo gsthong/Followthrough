@@ -5,7 +5,7 @@ claimed and send in progress, "sent" / "uncertain" → terminal. Terminal and in
 jobs are filtered in SQL so a backlog of already-delivered jobs never hides new ones.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -26,12 +26,15 @@ def claim(result: dict, key: str) -> dict:
 
 def expire_stale_claims(db, provider: str, key: str, *, current=None) -> int:
     current = current or now()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=UTC)
     rows = db.scalars(
         select(Job)
         .join(SourceEvent, SourceEvent.id == Job.source_event_id)
         .where(SourceEvent.provider == provider, Job.result[key].as_string() == "inflight")
+        .order_by(Job.next_run, Job.id)
         .with_for_update(skip_locked=True)
-        .limit(100)
+        .limit(500)  # Bounded cleanup; not a guarantee all stale rows are visited per tick.
     ).all()
     expired = 0
     for job in rows:
@@ -39,7 +42,9 @@ def expire_stale_claims(db, provider: str, key: str, *, current=None) -> int:
         claimed_at = result.get(key + "_claimed_at")
         try:
             stamp = datetime.fromisoformat(claimed_at) if claimed_at else None
-        except ValueError:
+            if stamp is not None and stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=UTC)
+        except (ValueError, TypeError):
             stamp = None
         # Claims written before claimed_at existed have no timestamp: also stale.
         if stamp is None or current - stamp >= STALE_CLAIM_AFTER:

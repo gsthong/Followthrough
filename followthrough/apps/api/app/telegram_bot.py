@@ -387,7 +387,14 @@ async def send_results(client, factory=SessionLocal):
             .order_by(Job.next_run)
             .limit(100)
         ).all()
-        for job in jobs:
+        for candidate in jobs:
+            job = db.scalar(
+                select(Job).where(Job.id == candidate.id)
+                .with_for_update(skip_locked=True)
+                .execution_options(populate_existing=True)
+            )
+            if job is None:
+                continue
             result = dict(job.result or {})
             if result.get("telegram_delivery"):
                 continue
