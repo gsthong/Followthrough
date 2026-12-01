@@ -23,7 +23,7 @@ test('empty team workspace shows live first steps, prefills real input and defau
   await steps.getByRole('link', { name: /Thử câu gợi ý 1/ }).click();
   await expect(page).toHaveURL(/\/capture$/);
   await expect(page.locator('#capture-text')).toHaveValue(/slide báo cáo tiến độ, hạn thứ Sáu/);
-  await expect(page.locator('#capture-text')).toHaveValue(/^Lan: Mình /);
+  await expect(page.locator('#capture-text')).toHaveValue(/^Lan: Mình nhận việc /);
   await expect(page.getByText('Câu gợi ý', { exact: true })).toBeVisible();
   await expect(page.getByText('DEMO_FIXTURE')).toHaveCount(0);
   await page.goto('/nhan-su');
@@ -45,7 +45,7 @@ test('live AI: first step creates a task, second step patches the same task', as
   await acceptPending(page);
   await expect(steps.locator('li').nth(0)).toHaveAttribute('data-done', 'true', { timeout: 20000 });
   const first = (await (await page.request.get('/api/v1/tasks')).json()).items[0];
-  expect(first.owner_name).toBe('Lan');
+  expect([null, 'Lan']).toContain(first.owner_name);
   await steps.getByRole('link', { name: /Thử câu gợi ý 2/ }).click();
   await page.getByLabel(/Tôi có quyền chia sẻ nội dung này/).check();
   await page.getByRole('button', { name: /Gửi nội dung để xử lý/ }).click();

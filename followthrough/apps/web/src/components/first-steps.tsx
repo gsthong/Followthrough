@@ -5,15 +5,16 @@ import { Icon } from './icons';
 
 // Suggestion texts are inserted into the editor and processed by the live model, never as fixtures.
 // With nobody else in the workspace the speaker assigns the work to themself, so the owner is a real member.
-export function suggestion(index: 1 | 2, a: string, b: string | null) {
+export function suggestion(index: 1 | 2, a: string, b: string | null, taskTitle?: string) {
+  const title = taskTitle || 'Chuẩn bị slide báo cáo tiến độ';
   if (!b) return index === 1
-    ? `${a}: Mình sẽ chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này.`
-    : `${a}: Slide báo cáo tiến độ mình xin dời sang thứ Hai tuần sau.`;
+    ? `${a}: Mình nhận việc chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này.`
+    : `${a}: Việc "${title}" mình xin dời hạn sang thứ Hai tuần sau.`;
   return index === 1
     ? `${a}: ${b} chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này nhé.
 ${b}: Ok mình nhận, thứ Sáu gửi nhóm.`
-    : `${b}: Slide báo cáo tiến độ mình xin dời sang thứ Hai tuần sau nhé.
-${a}: Ok, dời sang thứ Hai.`;
+    : `${b}: Việc "${title}" mình xin dời hạn sang thứ Hai tuần sau nhé.
+${a}: Ok, dời hạn sang thứ Hai.`;
 }
 
 export function suggestionNames(hub: ReturnType<typeof useHub>) {
