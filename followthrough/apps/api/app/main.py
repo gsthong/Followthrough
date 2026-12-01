@@ -20,6 +20,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.assistant import router as assistant_router
 from app.audio import router as audio_router
 from app.auth import create_demo, current, session_payload, token_hash
+from app.calendar_routes import router as calendar_router
 from app.config import settings
 from app.db import (
     Decision,
@@ -207,6 +208,7 @@ app.include_router(operator_router)
 app.include_router(minutes_router)
 app.include_router(exports_router)
 app.include_router(discord_router)
+app.include_router(calendar_router)
 app.include_router(dependency_router)
 app.include_router(project_graph_router)
 app.include_router(team_brief_router)
@@ -482,7 +484,7 @@ def integrations(context=Depends(current), db=Depends(get_db)):
         )
     ).all()
     items = []
-    for provider in ("slack", "discord", "telegram", "trello", "asr"):
+    for provider in ("slack", "discord", "telegram", "trello", "google_calendar", "asr"):
         row = next((connection for connection in rows if connection.provider == provider), None)
         status = row.status if row else "setup_required"
         capabilities = []

@@ -50,7 +50,7 @@ def operator_grant(token):
 
 
 def slack_configured():
-    return bool(os.getenv("SLACK_SIGNING_SECRET") and os.getenv("SLACK_BOT_TOKEN"))
+    return bool(os.getenv("SLACK_BOT_TOKEN") and (os.getenv("SLACK_SIGNING_SECRET") or os.getenv("SLACK_APP_TOKEN")))
 
 
 class SlackEnrollment(BaseModel):

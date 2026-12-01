@@ -17,6 +17,8 @@ services:
       retries: 20
     restart: unless-stopped
   api:
+    volumes:
+      - followthrough_google:/run/followthrough-google
     build:
       context: ..
       dockerfile: followthrough/apps/api/Dockerfile
@@ -82,6 +84,8 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
   automation:
+    volumes:
+      - followthrough_google:/run/followthrough-google
     image: followthrough-api:latest
     env_file:
       - path: .env
@@ -153,4 +157,5 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
 volumes:
+  followthrough_google:
   followthrough_db:

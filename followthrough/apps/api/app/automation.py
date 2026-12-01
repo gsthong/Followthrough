@@ -287,6 +287,21 @@ async def _periodic_loop():
     while True:
         try:
             await run_once()
+            from app.calendar_sync import enqueue_project
+            from app.calendar_sync import run_once as calendar_once
+
+            with SessionLocal() as db:
+                for connection in db.scalars(
+                    select(IntegrationConnection)
+                    .where(
+                        IntegrationConnection.provider == "google_calendar",
+                        IntegrationConnection.status == "connected",
+                    )
+                    .limit(20)
+                ):
+                    enqueue_project(db, connection)
+                db.commit()
+            await calendar_once()
         except Exception:
             pass
         await asyncio.sleep(3)

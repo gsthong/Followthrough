@@ -58,8 +58,12 @@ class SlackClient:
             raise ConnectorError("SLACK_SETUP_REQUIRED")
         async def send(client):
             try:
-                response = await client.post("https://slack.com/api/" + method, json=payload,
-                    headers={"Authorization": "Bearer " + self._token}, timeout=2, follow_redirects=False)
+                if method == "chat.getPermalink":
+                    response = await client.get("https://slack.com/api/" + method, params=payload,
+                        headers={"Authorization": "Bearer " + self._token}, timeout=8, follow_redirects=False)
+                else:
+                    response = await client.post("https://slack.com/api/" + method, json=payload,
+                        headers={"Authorization": "Bearer " + self._token}, timeout=8, follow_redirects=False)
             except httpx.HTTPError:
                 raise ConnectorError("SLACK_UNAVAILABLE") from None
             if response.status_code == 429:

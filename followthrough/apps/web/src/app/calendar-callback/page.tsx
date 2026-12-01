@@ -1,0 +1,5 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import {api} from '@/lib/api';
+export default function CalendarCallback(){const[message,setMessage]=useState('Đang xác minh quyền Google Calendar…');useEffect(()=>{const params=new URLSearchParams(location.search);const state=params.get('state')||'';const code=params.get('code')||'';const error=params.get('error')||'';history.replaceState(null,'',location.pathname);const controller=new AbortController();api('/v1/integrations/google-calendar/oauth/callback?'+new URLSearchParams({state,code,error}),{signal:controller.signal}).then(()=>setMessage('Đã kết nối lịch riêng. Thay đổi task sẽ được xếp hàng đồng bộ tự động; xem kết quả từng đích trên dashboard.')).catch(err=>{if(!controller.signal.aborted)setMessage((err as Error).message);});return()=>controller.abort();},[]);return <section className="page"><h1>Kết nối Google Calendar</h1><p role="status">{message}</p><Link className="button secondary" href="/workflow">Xem luồng công việc</Link></section>;}

@@ -6,7 +6,7 @@ WORKDIR /app/followthrough/apps/api
 COPY followthrough/connectors /app/followthrough/connectors
 COPY followthrough/apps/api/pyproject.toml followthrough/apps/api/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
-RUN useradd --system --uid 10001 followthrough
+RUN useradd --system --uid 10001 followthrough && mkdir -p /run/followthrough-google && chown 10001:10001 /run/followthrough-google && chmod 700 /run/followthrough-google
 COPY --chown=10001:10001 followthrough/apps/api/app ./app
 COPY --chown=10001:10001 followthrough/fixtures /app/followthrough/fixtures
 RUN uv sync --frozen --no-dev && chmod -R a+rX .venv /app/followthrough/connectors

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useHub } from '@/components/workspace';
 import { Icon } from '@/components/icons';
 import { dateOnly, todayDate } from '@/lib/api';
@@ -147,7 +148,7 @@ export default function HrDashboard() {
         </div>
       </section>
 
-      <div className="context-note"><Icon name="source" size={20}/><p>{data.note} Khi Slack, Discord hoặc Trello được kết nối bằng token thật, hoạt động từ đó cập nhật cùng các công việc chính nên bảng này giữ nguyên cách hiển thị.</p></div>
+      {hub.session && <div className="context-note"><Icon name="integrations" size={20}/><p>Trạng thái công việc HR không xác nhận rằng Trello hoặc Google Calendar đã cập nhật. <Link href="/workflow" className="link-button">Xem đồng bộ từng nơi nhận trong Luồng công việc</Link>.</p></div>}<div className="context-note"><Icon name="source" size={20}/><p>{data.note} Khi Slack, Discord hoặc Trello được kết nối bằng token thật, hoạt động từ đó cập nhật cùng các công việc chính nên bảng này giữ nguyên cách hiển thị.</p></div>
     </>}
   </div>;
 }
