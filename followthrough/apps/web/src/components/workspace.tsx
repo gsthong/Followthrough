@@ -1,14 +1,15 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { api, json, type Session, type Ready, type Task, type Person, type Project, type Proposal, type Brief, type Integration, type Scenario, type Decision, type SourceItem } from '@/lib/api';
+import { api, json, inviteErrors, ApiError, type Session, type Ready, type Task, type Person, type Project, type Proposal, type Brief, type Integration, type Scenario, type Decision, type SourceItem } from '@/lib/api';
 type Hub = {
   session: Session | null; ready: Ready | null; tasks: Task[]; people: Person[]; projects: Project[]; proposals: Proposal[]; integrations: Integration[]; scenarios: Scenario[]; decisions: Decision[]; sources: SourceItem[]; brief: Brief | null;
   loading: boolean; error: string; toast: string; notify: (value: string) => void; refresh: () => Promise<void>; start: () => Promise<boolean>; logout: () => Promise<void>; reset: () => Promise<void>; switchPerson: (personId: string) => Promise<void>; issueColleagueToken: (personId: string) => Promise<string | null>; generation: number;
+  createWorkspace: (workspaceName: string, displayName: string) => Promise<string>; join: (code: string, displayName: string) => Promise<string>; rejoin: (personalCode: string) => Promise<string>; personalCode: string; clearPersonalCode: () => void;
 };
 const Context = createContext<Hub | null>(null);
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null); const [ready, setReady] = useState<Ready | null>(null); const [tasks, setTasks] = useState<Task[]>([]); const [people, setPeople] = useState<Person[]>([]); const [projects, setProjects] = useState<Project[]>([]); const [proposals, setProposals] = useState<Proposal[]>([]); const [integrations, setIntegrations] = useState<Integration[]>([]); const [scenarios, setScenarios] = useState<Scenario[]>([]); const [decisions, setDecisions] = useState<Decision[]>([]); const [sources, setSources] = useState<SourceItem[]>([]); const [brief, setBrief] = useState<Brief | null>(null);
-  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [toast, setToast] = useState(''); const [generation, setGeneration] = useState(0); const version = useRef(0);
+  const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [toast, setToast] = useState(''); const [generation, setGeneration] = useState(0); const [personalCode, setPersonalCode] = useState(''); const version = useRef(0);
   const refresh = useCallback(async () => {
     const current = version.current;
     const s = await api<Session>('/v1/session');
@@ -38,11 +39,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     starting.current = request;
     return request;
   };
+  // Returns '' on success, otherwise a Vietnamese message for the form (never throws).
+  const enter = async (path: string, body: unknown, toast: string): Promise<string> => {
+    const current = ++version.current; setError('');
+    try { const result = await api<Session & { personal_code?: string }>(path, json(body)); if (current !== version.current) return ''; await refresh(); if (result.personal_code) setPersonalCode(result.personal_code); setToast(toast); return ''; }
+    catch (err) { const code = err instanceof ApiError ? err.code : ''; return inviteErrors[code] || (err as Error).message; }
+  };
+  const createWorkspace = (workspaceName: string, displayName: string) => enter('/v1/workspaces/public', { workspace_name: workspaceName, display_name: displayName }, 'Đã tạo workspace. Gửi mã mời để người khác cùng vào.');
+  const join = (code: string, displayName: string) => enter('/v1/join', { code, display_name: displayName }, 'Đã vào workspace.');
+  const rejoin = (code: string) => enter('/v1/rejoin', { personal_code: code }, 'Đã vào lại workspace bằng mã cá nhân.');
   const clear = () => { version.current++; setSession(null); setTasks([]); setPeople([]); setProjects([]); setProposals([]); setScenarios([]); setDecisions([]); setSources([]); setIntegrations([]); setBrief(null); setGeneration(value => value + 1); };
   const logout = async () => { try { await api('/v1/session/logout', { method: 'POST' }); clear(); setToast('Đã đăng xuất. Phiên máy chủ đã bị thu hồi.'); } catch (err) { setError((err as Error).message); } };
   const reset = async () => { if (!session) return; setLoading(true); try { await api(`/v1/workspaces/${session.workspace.id}/demo/reset`, json({})); version.current++; setGeneration(value => value + 1); await refresh(); setToast('Đã đặt lại dữ liệu giả lập trong không gian của bạn.'); } catch (err) { setError((err as Error).message); } finally { setLoading(false); } };
   const switchPerson = async (personId: string) => { if (!session?.synthetic || !personId) return; try { const next = await api<Session>('/v1/session/switch-person', json({ person_id: personId })); setSession(next); await refresh(); setToast(`Đã chuyển góc nhìn sang ${next.person.display_name}.`); } catch (err) { setError((err as Error).message); } };
   const issueColleagueToken = async (personId: string) => { if (!session || !personId || (!session.synthetic && session.person.role !== 'admin')) return null; try { const res = await api<{ token: string; person: Person }>('/v1/session/colleague-token', json({ person_id: personId })); return res.token; } catch (err) { setError((err as Error).message); return null; } };
-  return <Context.Provider value={{ session, ready, tasks, people, projects, proposals, integrations, scenarios, decisions, sources, brief, loading, error, toast, notify: setToast, refresh, start, logout, reset, switchPerson, issueColleagueToken, generation }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ session, ready, tasks, people, projects, proposals, integrations, scenarios, decisions, sources, brief, loading, error, toast, notify: setToast, refresh, start, logout, reset, switchPerson, issueColleagueToken, generation, createWorkspace, join, rejoin, personalCode, clearPersonalCode: () => setPersonalCode('') }}>{children}</Context.Provider>;
 }
 export function useHub() { const context = useContext(Context); if (!context) throw new Error('WorkspaceProvider missing'); return context; }

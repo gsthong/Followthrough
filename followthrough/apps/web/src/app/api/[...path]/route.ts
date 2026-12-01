@@ -11,7 +11,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const origin = request.headers.get('origin');
   const expectedOrigin = process.env.APP_BASE_URL ? new URL(process.env.APP_BASE_URL).origin : request.nextUrl.origin;
   if (unsafe && origin && origin !== expectedOrigin) return failure(403, 'ORIGIN_REJECTED', 'Yêu cầu không đến từ không gian hiện tại.');
-  const login = path.join('/') === 'v1/sessions/demo'; const logout = path.join('/') === 'v1/session/logout';
+  const joined = path.join('/'); const sessionDays = joined === 'v1/sessions/demo' ? 1 : ['v1/workspaces/public', 'v1/join', 'v1/rejoin'].includes(joined) ? 7 : 0; const login = sessionDays > 0 && request.method === 'POST'; const logout = path.join('/') === 'v1/session/logout';
   const token = request.cookies.get('ft_session')?.value;
   if (path[0] === 'v1' && !login && !token) return failure(401, 'SESSION_REQUIRED', 'Phiên đã kết thúc. Hãy mở lại không gian dùng thử.');
   const headers = new Headers(); if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -34,7 +34,7 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
       const data = JSON.parse(text); const sessionToken = data.token;
       if (typeof sessionToken !== 'string' || !sessionToken) return failure(502, 'INVALID_SESSION', 'Máy chủ chưa cấp được phiên hợp lệ.');
       delete data.token; response = NextResponse.json(data, { status: upstream.status });
-      response.cookies.set('ft_session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 });
+      response.cookies.set('ft_session', sessionToken, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60 * 60 * 24 * sessionDays });
     } else {
       const contentType = upstream.headers.get('content-type') || 'application/json';
       const outHeaders: Record<string, string> = { 'Content-Type': contentType };

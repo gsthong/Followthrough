@@ -1,7 +1,9 @@
 export type Person = { id: string; display_name: string; aliases?: string[]; role?: string };
 export type Project = { id: string; name: string };
 export type Workspace = { id: string; name: string; timezone: string; automation_policy: 'observe' | 'balanced' | 'proactive' };
-export type Session = { workspace: Workspace; project: Project; person: Person; synthetic?: boolean };
+export type Session = { workspace: Workspace; project: Project; person: Person; synthetic?: boolean; kind?: 'demo' | 'public_trial' | 'operator' };
+export type Invite = { code: string | null; expires_at: string | null; can_rotate: boolean };
+export const inviteErrors: Record<string, string> = { INVITE_INVALID: 'Mã mời không đúng hoặc đã hết hạn.', NAME_TAKEN: 'Tên này đã có người dùng. Chọn tên khác hoặc nhập mã cá nhân.', WORKSPACE_FULL: 'Workspace đã đủ 30 người.', PERSONAL_CODE_INVALID: 'Mã cá nhân không đúng.', RATE_LIMIT: 'Bạn thao tác quá nhanh. Đợi một phút rồi thử lại.' };
 export type Task = { id: string; workspace_id: string; project_id: string; title: string; description: string; owner_id: string | null; owner_name: string | null; status: 'open' | 'in_progress' | 'blocked' | 'done' | 'cancelled'; due_date: string | null; due_precision: 'date' | 'unknown'; version: number; sync_state: string; created_at: string; updated_at: string; manual_locks: string[]; deadline_changes?: number; evidence_count?: number; blocking_task_ids?: string[]; drift_risk?: 'high' | 'medium' | 'none'; drift_reasons?: string[] };
 export type Evidence = { id: string; source_event_id: string; quote: string; char_start: number; char_end: number; provider: string; occurred_at: string; source_url: string | null; unavailable: boolean };
 export type TaskEvent = { id: string; operation: string; prior_version: number; new_version: number; patch: Record<string, unknown>; before: Record<string, unknown>; actor: string; created_at: string; evidence_ids: string[] };
