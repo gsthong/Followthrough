@@ -1,5 +1,16 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-01
 
+## No-login team workspaces live on the VPS — 2026-12-02
+Spec `docs/superpowers/specs/2026-12-02-join-code-workspaces-design.md`, plan `docs/superpowers/plans/2026-12-02-join-code-workspaces.md`. Branch `docs/calendar-consent-handoff` (PR #10), local commits only, nothing merged or pushed.
+
+- Built: migration `0004_invites` (`workspaces.kind` demo/public_trial/operator, `workspace_invites`, `people.personal_code_hash`), `POST /v1/workspaces/public`, `POST /v1/join`, `POST /v1/rejoin`, `GET /v1/workspaces/current/invite`, `POST .../invite/rotate`, `POST /v1/session/personal-code`. Team workspaces are synthetic (no external integrations), start empty, sessions last 7 days, names are unique per workspace, personal codes are hashed and shown once. Demo-only powers (switch person, reset, member colleague tokens) now require a seeded demo workspace. Per-visitor limits: the web proxy forwards Caddy's visitor address as `X-FT-Client-IP`, trusted only from loopback (before this, every visitor shared 127.0.0.1). Web: "Tạo workspace cho nhóm", `/join/<code>`, "Mã mời" panel, personal-code dialog, "Vào lại bằng mã cá nhân", guided "Bắt đầu trong 3 bước", capture suggestions (`/capture?goi-y=1|2|3`, live input, labelled "Câu gợi ý"), `/nhan-su` defaults to the team's own data.
+- Tests: API 176 passed, 3 skipped, 1 known env-dependent failure (`test_unconfigured_custom_input_no_fake_success` fails when the local .env has an LLM). Postgres upgrade check: old 3107350 migrate → new migrate twice, real/demo workspaces mapped to operator/demo, 20 Postgres-backed tests passed. Browser suite locally 56 passed, 4 skipped, 4 failed; the failures are pre-existing PR #9 staleness (`hub.spec` expects heading `google_calendar`, UI shows `Google Calendar`; `workflow-graph.spec` sees two error boxes since the sync overview) on both viewports, in files this work did not touch.
+- VPS: backup `/opt/followthrough-backups/20261201T180533Z` (61 tasks), releases `4aa5b68` → `739da28` → `363fc2d` → `e63e86d` (live, `/opt/followthrough/current`), migration 0004 applied, 61 tasks kept. Public site checks: join-code e2e desktop+mobile passed, first-steps e2e passed, live AI e2e passed (suggestion 1 → CREATE proposal → accept → task; suggestion 2 → same task patched to version ≥ 2) in 36 s, ASR upload in a team workspace 200, no new errors, no invite codes in API logs, 375 px page has no horizontal overflow.
+- Found while testing: the model correctly refuses "mình xin dời hạn" without agreement (ASK_CLARIFICATION); solo suggestion is now a decision. With `DEMO_SESSIONS_PER_MINUTE=10`, a room of judges behind one NAT shares 10 create/join/rejoin per minute.
+- Not done: Slack/Trello showcase (Task 6). The Slack bridge only processes messages from Slack users with a verified identity mapping, so judges posting in `#test` would be ignored until a mapping rule is decided.
+
+Next executable task: owner decides how judges' Slack users get mapped in the showcase workspace, then Task 6 of the plan.
+
 ## AWS VPS deployment of PR #10 with VPS-local 9router AI — 2026-12-01
 Owner asked to deploy PR #10 (branch docs/calendar-consent-handoff, commit 3107350) without merging any PR. Master untouched.
 
