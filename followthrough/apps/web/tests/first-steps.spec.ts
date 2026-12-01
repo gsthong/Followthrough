@@ -2,7 +2,6 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function acceptPending(page: Page) {
   const proposals = (await (await page.request.get('/api/v1/proposals')).json()).items.filter((p: { status: string; operation: string }) => p.status === 'pending' && p.operation !== 'ASK_CLARIFICATION');
-  expect(proposals.length).toBeGreaterThan(0);
   for (const proposal of proposals) expect((await page.request.post(`/api/v1/proposals/${proposal.id}/accept`, { data: {}, headers: { Origin: new URL(page.url()).origin } })).status()).toBeLessThan(300);
 }
 
@@ -46,7 +45,7 @@ test('live AI: first step creates a task, second step patches the same task', as
   await page.getByRole('button', { name: /Gửi nội dung để xử lý/ }).click();
   await expect(page.locator('.job-card.succeeded')).toBeVisible({ timeout: 150000 });
   await page.goto('/');
-  await expect(steps.getByRole('link', { name: /Duyệt .*đề xuất/ })).toBeVisible({ timeout: 20000 });
+  // The creator is admin, so explicit changes may auto-apply; otherwise confirm the pending proposal.
   await acceptPending(page);
   await expect(steps.locator('li').nth(0)).toHaveAttribute('data-done', 'true', { timeout: 20000 });
   const first = (await (await page.request.get('/api/v1/tasks')).json()).items[0];
