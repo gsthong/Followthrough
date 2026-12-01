@@ -8,11 +8,12 @@ import hashlib
 import secrets
 from datetime import UTC, timedelta
 
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from app.auth import new_session, session_payload
-from app.db import Person, Project, Workspace, WorkspaceInvite, now
+from app.auth import current, new_session, session_payload
+from app.db import Person, Project, Workspace, WorkspaceInvite, get_db, now
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
@@ -169,3 +170,68 @@ def rejoin(db, raw_personal_code: str) -> dict:
     token = new_session(db, workspace, person, SESSION_HOURS)
     db.commit()
     return session_payload(db, {"workspace": workspace, "person": person}) | {"token": token}
+
+
+router = APIRouter()
+
+
+class PublicWorkspaceCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace_name: str = Field(min_length=1, max_length=120)
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+class JoinInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=1, max_length=20)
+    display_name: str = Field(min_length=1, max_length=120)
+
+
+class RejoinInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    personal_code: str = Field(min_length=1, max_length=20)
+
+
+def require_invitable(context):
+    if context["workspace"].kind == "demo":
+        raise HTTPException(403, "INVITE_NOT_AVAILABLE")
+
+
+@router.post("/v1/workspaces/public", status_code=201)
+def public_workspace(body: PublicWorkspaceCreate, db=Depends(get_db)):
+    return create_public_workspace(db, body.workspace_name, body.display_name)
+
+
+@router.post("/v1/join", status_code=201)
+def join(body: JoinInput, db=Depends(get_db)):
+    return join_workspace(db, body.code, body.display_name)
+
+
+@router.post("/v1/rejoin", status_code=201)
+def rejoin_route(body: RejoinInput, db=Depends(get_db)):
+    return rejoin(db, body.personal_code)
+
+
+@router.get("/v1/workspaces/current/invite")
+def current_invite(context=Depends(current), db=Depends(get_db)):
+    require_invitable(context)
+    invite = active_invite(db, context["workspace"].id)
+    return invite_json(invite) | {"can_rotate": context["person"].role == "admin"}
+
+
+@router.post("/v1/workspaces/current/invite/rotate", status_code=201)
+def rotate_invite(context=Depends(current), db=Depends(get_db)):
+    require_invitable(context)
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
+    invite, _ = issue_invite(db, context["workspace"], context["person"])
+    db.commit()
+    return invite_json(invite) | {"can_rotate": True}
+
+
+@router.post("/v1/session/personal-code", status_code=201)
+def new_personal_code(context=Depends(current), db=Depends(get_db)):
+    require_invitable(context)
+    code = issue_personal_code(db, context["person"])
+    db.commit()
+    return {"personal_code": code}

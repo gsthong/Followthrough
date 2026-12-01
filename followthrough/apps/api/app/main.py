@@ -6,7 +6,7 @@ import secrets
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -42,6 +42,7 @@ from app.discord_bot import router as discord_router
 from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
+from app.invites import router as invites_router
 from app.minutes import router as minutes_router
 from app.operator_routes import router as operator_router
 from app.project_graph import router as project_graph_router
@@ -131,10 +132,20 @@ def safe_error(status, code, request_id):
     )
 
 
+def is_demo(workspace):
+    """Seeded sample workspace: both flags, so a real workspace never inherits demo powers."""
+    return workspace.synthetic and workspace.kind == "demo"
+
+
+SESSION_ISSUING_PATHS = {"/v1/sessions/demo", "/v1/workspaces/public", "/v1/join", "/v1/rejoin"}
+PUBLIC_WORKSPACES_PER_IP_PER_DAY = 20
+
+
 class Guard:
     def __init__(self, app):
         self.app = app
         self.requests = defaultdict(deque)
+        self.daily = defaultdict(int)
         self.active = 0
 
     async def __call__(self, scope, receive, send):
@@ -168,9 +179,20 @@ class Guard:
         history = self.requests[key]
         while history and stamp - history[0] >= 60:
             history.popleft()
-        if scope["method"] == "POST" and scope["path"] == "/v1/sessions/demo":
+        if scope["method"] == "POST" and scope["path"] in SESSION_ISSUING_PATHS:
             if len(history) >= settings.demo_sessions_per_minute:
                 return await safe_error(429, "RATE_LIMIT", request_id)(scope, receive, safe_send)
+            if scope["path"] == "/v1/workspaces/public":
+                day = (key, datetime.now(UTC).date().isoformat())
+                if len(self.daily) > 4096:
+                    self.daily = defaultdict(
+                        int, {k: v for k, v in self.daily.items() if k[1] == day[1]}
+                    )
+                if self.daily[day] >= PUBLIC_WORKSPACES_PER_IP_PER_DAY:
+                    return await safe_error(429, "RATE_LIMIT", request_id)(
+                        scope, receive, safe_send
+                    )
+                self.daily[day] += 1
             history.append(stamp)
         if self.active >= 32:
             return await safe_error(503, "BUSY", request_id)(scope, receive, safe_send)
@@ -205,6 +227,7 @@ app.add_middleware(Guard)
 app.include_router(audio_router)
 app.include_router(assistant_router)
 app.include_router(operator_router)
+app.include_router(invites_router)
 app.include_router(minutes_router)
 app.include_router(exports_router)
 app.include_router(discord_router)
@@ -277,7 +300,7 @@ def logout(context=Depends(current), db=Depends(get_db)):
 
 @app.post("/v1/session/switch-person")
 def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
-    if not context["workspace"].synthetic:
+    if not is_demo(context["workspace"]):
         raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
     target = scoped(db, Person, body.person_id, context["workspace"].id)
     context["session"].person_id = target.id
@@ -287,7 +310,7 @@ def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(
 
 @app.post("/v1/session/colleague-token", status_code=201)
 def colleague_token(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
-    if not context["workspace"].synthetic and context["person"].role != "admin":
+    if not is_demo(context["workspace"]) and context["person"].role != "admin":
         raise HTTPException(403, "ADMIN_REQUIRED")
     target = scoped(db, Person, body.person_id, context["workspace"].id)
     raw_token = secrets.token_urlsafe(40)
@@ -685,7 +708,7 @@ def demo_reset(workspace_id: str, context=Depends(current), db=Depends(get_db)):
         TaskEvidence,
     )
 
-    if workspace_id != context["workspace"].id or not context["workspace"].synthetic:
+    if workspace_id != context["workspace"].id or not is_demo(context["workspace"]):
         raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
     workspace = context["workspace"]
     from app.db import Workspace
