@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useHub } from './workspace';
+import { isDemoSession } from '@/lib/api';
 import { Icon } from './icons';
 import { SessionImport } from './session-import';
 import { CreateWorkspace } from './create-workspace';
@@ -13,7 +14,7 @@ export const bareRoutes = ['/gioi-thieu'];
 // Inside the workspace chrome but usable without a session (falls back to sample data).
 export const openRoutes = ['/nhan-su'];
 export function Shell({ children }: { children: React.ReactNode }) {
-  const hub = useHub(); const pathname = usePathname(); const router = useRouter(); const [menu, setMenu] = useState(false); const [resetPrompt, setResetPrompt] = useState(false); const [inviteOpen, setInviteOpen] = useState(false); const demo = !!hub.session && (hub.session.kind ? hub.session.kind === 'demo' : !!hub.session.synthetic);
+  const hub = useHub(); const pathname = usePathname(); const router = useRouter(); const [menu, setMenu] = useState(false); const [resetPrompt, setResetPrompt] = useState(false); const [inviteOpen, setInviteOpen] = useState(false); const demo = isDemoSession(hub.session);
   const open = openRoutes.includes(pathname);
   const handleNav = async (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;

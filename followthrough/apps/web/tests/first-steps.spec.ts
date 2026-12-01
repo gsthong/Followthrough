@@ -26,9 +26,14 @@ test('empty team workspace shows live first steps, prefills real input and defau
   await expect(page.locator('#capture-text')).toHaveValue(/^Lan: Mình nhận việc /);
   await expect(page.getByText('Câu gợi ý', { exact: true })).toBeVisible();
   await expect(page.getByText('DEMO_FIXTURE')).toHaveCount(0);
+  await expect(page.locator('.scenario-panel')).toHaveCount(0);
   await page.goto('/nhan-su');
   await expect(page.locator('.hr-person-card, article').filter({ hasText: 'Lan' }).first()).toBeVisible();
   await expect(page.locator('.hr-sample-banner')).toHaveCount(0);
+  await expect(page.getByText(/Dữ liệu giả lập từ workspace dùng thử/)).toHaveCount(0);
+  await page.goto('/projects');
+  await expect(page.getByText('DỰ ÁN CỦA NHÓM').first()).toBeVisible();
+  await expect(page.getByText('DỰ ÁN GIẢ LẬP')).toHaveCount(0);
 });
 
 test('live AI: first step creates a task, second step patches the same task', async ({ page }) => {

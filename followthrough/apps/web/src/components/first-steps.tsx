@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useHub } from './workspace';
 import { Icon } from './icons';
+import { isDemoSession } from '@/lib/api';
 
 // Suggestion texts are inserted into the editor and processed by the live model, never as fixtures.
 // With nobody else in the workspace the speaker assigns the work to themself, so the owner is a real member.
@@ -25,7 +26,7 @@ export function suggestionNames(hub: ReturnType<typeof useHub>) {
 
 export function FirstSteps() {
   const hub = useHub();
-  if (!hub.session || hub.session.kind === 'demo') return null;
+  if (!hub.session || isDemoSession(hub.session)) return null;
   const steps = [
     { title: 'Giao việc bằng một câu hội thoại', text: 'AI đọc câu, tìm người làm, hạn và trích dẫn nguyên văn làm bằng chứng. Bạn duyệt đề xuất để nó thành công việc.', done: hub.tasks.length > 0, href: '/capture?goi-y=1', action: 'Thử câu gợi ý 1' },
     { title: 'Đổi hạn ở tin nhắn sau', text: 'Câu tiếp theo dời hạn. Hệ thống sửa đúng công việc cũ, giữ lịch sử trước/sau, không tạo bản sao.', done: hub.tasks.some(task => task.version >= 2), href: '/capture?goi-y=2', action: 'Thử câu gợi ý 2' },
