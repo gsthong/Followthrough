@@ -13,7 +13,7 @@ export const bareRoutes = ['/gioi-thieu'];
 // Inside the workspace chrome but usable without a session (falls back to sample data).
 export const openRoutes = ['/nhan-su'];
 export function Shell({ children }: { children: React.ReactNode }) {
-  const hub = useHub(); const pathname = usePathname(); const router = useRouter(); const [menu, setMenu] = useState(false); const [resetPrompt, setResetPrompt] = useState(false); const [inviteOpen, setInviteOpen] = useState(false); const demo = !!hub.session && hub.session.kind === 'demo';
+  const hub = useHub(); const pathname = usePathname(); const router = useRouter(); const [menu, setMenu] = useState(false); const [resetPrompt, setResetPrompt] = useState(false); const [inviteOpen, setInviteOpen] = useState(false); const demo = !!hub.session && (hub.session.kind ? hub.session.kind === 'demo' : !!hub.session.synthetic);
   const open = openRoutes.includes(pathname);
   const handleNav = async (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;

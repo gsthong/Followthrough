@@ -36,6 +36,9 @@ export default function HrDashboard() {
   const [shown, setShown] = useState(PAGE);
   const source = sources.find(item => item.id === sourceId) || sampleSource;
   const canUseWorkspace = !!hub.session;
+  // Signed-in users see their own workspace first; sample stays selectable and labelled.
+  const chose = useRef(false);
+  useEffect(() => { if (hub.session && !chose.current) setSourceId('workspace'); }, [hub.session]);
 
   const scope = `${source.id}:${hub.session?.workspace.id || 'public'}:${hub.session?.person.id || 'anonymous'}:${hub.generation}`;
   useEffect(() => {
@@ -88,7 +91,7 @@ export default function HrDashboard() {
   return <div className="page hr-page">
     <div className="page-heading">
       <div><div className="eyebrow">DÀNH CHO NHÂN SỰ · CHỈ XEM</div><h1>Ai đang làm gì, việc đến đâu.</h1><p>Toàn cảnh hoạt động của nhóm theo thời gian và theo từng người. Trang này chỉ đọc, không thay đổi công việc nào.</p></div>
-      <div className="hr-source" role="group" aria-label="Nguồn dữ liệu">{sources.map(item => { const disabled = item.id === 'workspace' && !canUseWorkspace; return <button key={item.id} type="button" className={sourceId === item.id ? 'active' : ''} aria-pressed={sourceId === item.id} disabled={disabled} title={disabled ? 'Mở không gian làm việc để xem dữ liệu thật' : item.description} onClick={() => setSourceId(item.id)}>{item.label}</button>; })}</div>
+      <div className="hr-source" role="group" aria-label="Nguồn dữ liệu">{sources.map(item => { const disabled = item.id === 'workspace' && !canUseWorkspace; return <button key={item.id} type="button" className={sourceId === item.id ? 'active' : ''} aria-pressed={sourceId === item.id} disabled={disabled} title={disabled ? 'Mở không gian làm việc để xem dữ liệu thật' : item.description} onClick={() => { chose.current = true; setSourceId(item.id); }}>{item.label}</button>; })}</div>
     </div>
     {data?.isSample && <div className="hr-sample-banner" role="note"><span className="tag lilac">DỮ LIỆU MẪU</span><span>{source.id === 'workspace' ? 'Dữ liệu giả lập từ workspace dùng thử, không phải hồ sơ nhân viên thật.' : 'Nhóm và hoạt động dưới đây là hư cấu, dùng để xem trước khi kết nối Slack, Discord, Trello thật.'}</span></div>}
     {error && <div className="error-box" role="alert">{error}</div>}

@@ -86,7 +86,7 @@ export const workspaceSource: HrSource = {
     const hrTasks: HrTask[] = tasks.map(task => ({ id: task.id, title: task.title, ownerId: task.owner_id, status: statusOf(task), waiting: task.status === 'blocked', dueDate: task.due_date, updatedAt: task.updated_at }));
     const truncated = tasks.length > MAX_TASKS;
     const dataset: HrDataset = {
-      label: 'Không gian hiện tại', isSample: session.synthetic === true,
+      label: 'Không gian hiện tại', isSample: session.synthetic === true && session.kind !== 'public_trial',
       people: persons.map(person => ({ id: person.id, name: person.display_name, role: person.role === 'admin' ? 'Quản lý' : undefined })),
       tasks: hrTasks, activities,
       note: `${session.synthetic ? 'Dữ liệu giả lập từ workspace dùng thử, không phải hồ sơ nhân viên thật.' : 'Dữ liệu của không gian được cấp quyền, không phải đánh giá hiệu suất nhân sự.'} ${truncated ? `Dòng thời gian lấy lịch sử của ${MAX_TASKS} việc cập nhật gần nhất trong ${tasks.length} việc API trả về; số liệu chỉ tính trên danh sách API trả về.` : 'Chỉ đọc danh sách công việc API trả về, không thay đổi gì.'}`,
