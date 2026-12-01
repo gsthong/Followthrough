@@ -6,6 +6,7 @@ personal codes are returned once and never stored in plain form.
 
 import hashlib
 import secrets
+import unicodedata
 from datetime import UTC, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -44,7 +45,10 @@ def new_code() -> str:
 
 
 def clean_name(value: str, limit: int = 120) -> str:
-    text = " ".join(str(value or "").split())
+    # NFC so "Bảo" typed with combining marks equals the precomposed form; drop invisible format chars.
+    raw = unicodedata.normalize("NFC", str(value or ""))
+    raw = "".join(char for char in raw if unicodedata.category(char) != "Cf")
+    text = " ".join(raw.split())
     if not text or len(text) > limit:
         raise HTTPException(422, "INVALID_NAME")
     return text

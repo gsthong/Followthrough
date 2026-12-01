@@ -133,6 +133,21 @@ def safe_error(status, code, request_id):
     )
 
 
+def may_review(db, context, proposal):
+    """Admins review everything; owners review changes to their task; in a no-login team
+    workspace any member may confirm a new task, since every teammate is an equal guest."""
+    if context["person"].role == "admin":
+        return True
+    if proposal.operation == "CREATE" and not proposal.target_id:
+        return context["workspace"].kind == "public_trial"
+    if not proposal.target_id:
+        return False
+    return (
+        scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
+        == context["person"].id
+    )
+
+
 def is_demo(workspace):
     """Seeded sample workspace: both flags, so a real workspace never inherits demo powers."""
     return workspace.synthetic and workspace.kind == "demo"
@@ -156,7 +171,7 @@ def client_key(scope):
 
 
 SESSION_ISSUING_PATHS = {"/v1/sessions/demo", "/v1/workspaces/public", "/v1/join", "/v1/rejoin"}
-PUBLIC_WORKSPACES_PER_IP_PER_DAY = 20
+PUBLIC_WORKSPACES_PER_IP_PER_DAY = 60
 
 
 class Guard:
@@ -328,6 +343,8 @@ def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(
 
 @app.post("/v1/session/colleague-token", status_code=201)
 def colleague_token(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
+    if context["workspace"].kind == "public_trial":
+        raise HTTPException(403, "PERSONAL_CODE_REQUIRED")
     if not is_demo(context["workspace"]) and context["person"].role != "admin":
         raise HTTPException(403, "ADMIN_REQUIRED")
     target = scoped(db, Person, body.person_id, context["workspace"].id)
@@ -564,13 +581,15 @@ def ingest(body: IngestInput, context=Depends(current), db=Depends(get_db)):
 
     from app.ingestion import enqueue
 
+    # Authority for automatic changes comes from the signed-in submitter, not the chosen speaker.
+    submitter = {"submitted_by": context["person"].id}
     result = None
     try:
-        result = enqueue(db, context["workspace"], body)
+        result = enqueue(db, context["workspace"], body, metadata=submitter)
         db.commit()
     except IntegrityError:
         db.rollback()
-        result = enqueue(db, context["workspace"], body)
+        result = enqueue(db, context["workspace"], body, metadata=submitter)
         db.commit()
     return result
 
@@ -628,13 +647,8 @@ def proposal_accept(
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
-    if context["person"].role != "admin":
-        if (
-            not proposal.target_id
-            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
-            != context["person"].id
-        ):
-            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
+    if not may_review(db, context, proposal):
+        raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     task = accept_proposal(
         db,
         proposal,
@@ -651,13 +665,8 @@ def proposal_reject(proposal_id: str, context=Depends(current), db=Depends(get_d
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
-    if context["person"].role != "admin":
-        if (
-            not proposal.target_id
-            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
-            != context["person"].id
-        ):
-            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
+    if not may_review(db, context, proposal):
+        raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     if proposal.status != "pending":
         raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
     proposal.status = "rejected"
@@ -696,6 +705,9 @@ def decisions(context=Depends(current), db=Depends(get_db)):
 @app.get("/v1/demo/scenarios")
 def demo_scenarios(context=Depends(current)):
     from app.fixtures import scenarios
+
+    if not is_demo(context["workspace"]):
+        raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
 
     return {
         "items": [

@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.config import settings
 from app.db import Base, get_db
-from app.main import Guard
+from app.main import PUBLIC_WORKSPACES_PER_IP_PER_DAY, Guard
 from app.main import app as main_app
 
 
@@ -159,8 +159,11 @@ def test_public_create_daily_cap(monkeypatch):
 
     guard = Guard(inner)
     with TestClient(guard) as test_client:
-        codes = [test_client.post("/v1/workspaces/public", json={}).status_code for _ in range(21)]
-    assert codes.count(201) == 20 and codes[-1] == 429
+        codes = [
+            test_client.post("/v1/workspaces/public", json={}).status_code
+            for _ in range(PUBLIC_WORKSPACES_PER_IP_PER_DAY + 1)
+        ]
+    assert codes.count(201) == PUBLIC_WORKSPACES_PER_IP_PER_DAY == 60 and codes[-1] == 429
 
 
 def test_public_trial_member_cannot_mint_colleague_token(client):

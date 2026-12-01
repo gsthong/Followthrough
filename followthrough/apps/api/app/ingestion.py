@@ -33,7 +33,8 @@ def enqueue(
         scoped(db, Person, body.actor_id, workspace.id)
     if not body.text.strip():
         raise HTTPException(422, "EMPTY_SOURCE")
-    if body.fixture_mode and (not workspace.synthetic or not fixture_step(body.text)):
+    seeded_demo = workspace.synthetic and getattr(workspace, "kind", "demo") == "demo"
+    if body.fixture_mode and (not seeded_demo or not fixture_step(body.text)):
         raise HTTPException(422, "FIXTURE_INPUT_NOT_ALLOWED")
     if not body.fixture_mode and not settings.llm_configured:
         raise HTTPException(503, "AI_UNAVAILABLE")

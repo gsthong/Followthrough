@@ -243,11 +243,24 @@ def accept_proposal(db, proposal, reviewer, correction=None):
     return task
 
 
+def review_authority(db, source, actor):
+    """Whose authority applies to automatic changes: the signed-in submitter when recorded,
+    otherwise the verified speaker (messenger bridges). actor_id alone is only attribution."""
+    submitter = source.data.get("submitted_by") if source.data else None
+    if submitter:
+        person = db.get(Person, submitter)
+        if person and person.workspace_id == source.workspace_id:
+            return person
+        return None
+    return actor
+
+
 def process_extraction(db, source, extraction):
     if source.data.get("removed"):
         raise ValueError("SOURCE_REMOVED")
     workspace = db.get(Workspace, source.workspace_id)
     actor = db.get(Person, source.actor_id) if source.actor_id else None
+    authority = review_authority(db, source, actor)
     result = {
         "proposal_ids": [],
         "task_ids": [],
@@ -373,7 +386,9 @@ def process_extraction(db, source, extraction):
         db.add(proposal)
         db.flush()
         result["proposal_ids"].append(proposal.id)
-        authorized = actor and (actor.role == "admin" or (target and target.owner_id == actor.id))
+        authorized = authority and (
+            authority.role == "admin" or (target and target.owner_id == authority.id)
+        )
         auto = (
             workspace.automation_policy != "observe"
             and not uncertainties
@@ -384,7 +399,7 @@ def process_extraction(db, source, extraction):
         if auto:
             try:
                 with db.begin_nested():
-                    task = accept_proposal(db, proposal, "automatic:" + actor.id)
+                    task = accept_proposal(db, proposal, "automatic:" + authority.id)
                 if task:
                     result["task_ids"].append(task.id)
             except HTTPException:
