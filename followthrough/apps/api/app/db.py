@@ -37,6 +37,8 @@ class Workspace(Base):
     timezone: Mapped[str] = mapped_column(String(80), default="Asia/Ho_Chi_Minh")
     automation_policy: Mapped[str] = mapped_column(String(20), default="balanced")
     synthetic: Mapped[bool] = mapped_column(default=True)
+    # demo = seeded sample; public_trial = no-login judge workspace; operator = real provisioned.
+    kind: Mapped[str] = mapped_column(String(20), default="demo")
 
 
 class Project(Base):
@@ -53,6 +55,20 @@ class Person(Base):
     display_name: Mapped[str] = mapped_column(String(120))
     aliases: Mapped[list] = mapped_column(JSON, default=list)
     role: Mapped[str] = mapped_column(String(20), default="member")
+    personal_code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+
+class WorkspaceInvite(Base):
+    __tablename__ = "workspace_invites"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Formatted plain code so members can re-share it; grants entry to this one trial workspace only.
+    code_display: Mapped[str] = mapped_column(String(9))
+    created_by_person_id: Mapped[str] = mapped_column(ForeignKey("people.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class SessionToken(Base):

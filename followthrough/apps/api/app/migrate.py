@@ -32,7 +32,25 @@ def migrate():
                     "CREATE UNIQUE INDEX IF NOT EXISTS uq_provider_external_binding ON integration_connections(provider, external_workspace_id)"
                 )
             connection.execute(insert(versions).values(version="0003_resource_binding"))
-    print("Migrations0001_initial/0002_integrations/0003_resource_binding applied/verified")
+        if "0004_invites" not in applied:
+            Base.metadata.create_all(connection)
+            if connection.dialect.name == "postgresql":
+                connection.exec_driver_sql(
+                    "ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS kind VARCHAR(20) NOT NULL DEFAULT 'demo'"
+                )
+                connection.exec_driver_sql(
+                    "UPDATE workspaces SET kind = 'operator' WHERE synthetic = false"
+                )
+                connection.exec_driver_sql(
+                    "ALTER TABLE people ADD COLUMN IF NOT EXISTS personal_code_hash VARCHAR(64)"
+                )
+                connection.exec_driver_sql(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS uq_people_personal_code_hash ON people(personal_code_hash)"
+                )
+            connection.execute(insert(versions).values(version="0004_invites"))
+    print(
+        "Migrations0001_initial/0002_integrations/0003_resource_binding/0004_invites applied/verified"
+    )
 
 
 if __name__ == "__main__":

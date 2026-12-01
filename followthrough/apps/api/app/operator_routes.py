@@ -35,7 +35,9 @@ def create_workspace(
         raise HTTPException(422, "INVALID_TIMEZONE") from None
     if not all(value.strip() for value in (body.name, body.project_name, body.admin_name)):
         raise HTTPException(422, "INVALID_WORKSPACE")
-    workspace = Workspace(name=body.name.strip(), timezone=body.timezone, synthetic=False)
+    workspace = Workspace(
+        name=body.name.strip(), timezone=body.timezone, synthetic=False, kind="operator"
+    )
     db.add(workspace)
     db.flush()
     project = Project(workspace_id=workspace.id, name=body.project_name.strip())
