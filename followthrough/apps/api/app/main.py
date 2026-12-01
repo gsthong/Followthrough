@@ -1,6 +1,7 @@
 """Authenticated canonical hub. Production migrations run explicitly before startup."""
 
 import asyncio
+import ipaddress
 import logging
 import secrets
 import time
@@ -137,6 +138,23 @@ def is_demo(workspace):
     return workspace.synthetic and workspace.kind == "demo"
 
 
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
+def client_key(scope):
+    """Per-visitor rate-limit key. The API binds loopback behind the web proxy, so every request
+    arrives from 127.0.0.1; only then trust the proxy's X-FT-Client-IP (set from Caddy's XFF)."""
+    host = (scope.get("client") or ("unknown",))[0]
+    if host in LOOPBACK:
+        for name, value in scope.get("headers") or []:
+            if name == b"x-ft-client-ip":
+                try:
+                    return str(ipaddress.ip_address(value.decode("ascii").strip()))
+                except (UnicodeDecodeError, ValueError):
+                    break
+    return host
+
+
 SESSION_ISSUING_PATHS = {"/v1/sessions/demo", "/v1/workspaces/public", "/v1/join", "/v1/rejoin"}
 PUBLIC_WORKSPACES_PER_IP_PER_DAY = 20
 
@@ -170,7 +188,7 @@ class Guard:
                 ]
             await send(message)
 
-        key = (scope.get("client") or ("unknown",))[0]
+        key = client_key(scope)
         stamp = time.monotonic()
         if len(self.requests) > 2048:
             self.requests = defaultdict(

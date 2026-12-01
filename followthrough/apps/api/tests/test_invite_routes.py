@@ -174,3 +174,32 @@ def test_public_trial_member_cannot_mint_colleague_token(client):
         headers=bearer(joined["token"]),
     )
     assert minted.status_code == 403
+
+
+def test_limits_key_on_forwarded_client_only_from_loopback(monkeypatch):
+    monkeypatch.setattr(settings, "demo_sessions_per_minute", 2)
+    inner = FastAPI()
+
+    @inner.post("/v1/workspaces/public", status_code=201)
+    def ok():
+        return {}
+
+    guard = Guard(inner)
+    with TestClient(guard, client=("127.0.0.1", 1)) as local:
+        for ip in ["203.0.113.5", "203.0.113.6"]:
+            codes = [
+                local.post(
+                    "/v1/workspaces/public", json={}, headers={"X-FT-Client-IP": ip}
+                ).status_code
+                for _ in range(3)
+            ]
+            assert codes == [201, 201, 429], (ip, codes)
+    guard.requests.clear()
+    with TestClient(guard, client=("198.51.100.9", 1)) as remote:
+        codes = [
+            remote.post(
+                "/v1/workspaces/public", json={}, headers={"X-FT-Client-IP": f"203.0.113.{n}"}
+            ).status_code
+            for n in range(3)
+        ]
+    assert codes == [201, 201, 429]

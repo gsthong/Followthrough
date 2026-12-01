@@ -15,6 +15,8 @@ async function proxy(request: NextRequest, context: { params: Promise<{ path: st
   const token = request.cookies.get('ft_session')?.value;
   if (path[0] === 'v1' && !login && !token) return failure(401, 'SESSION_REQUIRED', 'Phiên đã kết thúc. Hãy mở lại không gian dùng thử.');
   const headers = new Headers(); if (token) headers.set('Authorization', `Bearer ${token}`);
+  // Caddy sets X-Forwarded-For to the visitor address; the API trusts this only from loopback for per-visitor limits.
+  const visitor = request.headers.get('x-forwarded-for')?.split(',').pop()?.trim(); if (visitor) headers.set('X-FT-Client-IP', visitor);
   if (request.headers.get('content-type')) headers.set('Content-Type', request.headers.get('content-type')!);
   const audio = path.join('/') === 'v1/meetings/audio';
   const limit = audio ? 16 * 1024 * 1024 : 128 * 1024;
