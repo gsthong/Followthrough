@@ -9,7 +9,7 @@ export function suggestion(index: 1 | 2, a: string, b: string | null, taskTitle?
   const title = taskTitle || 'Chuẩn bị slide báo cáo tiến độ';
   if (!b) return index === 1
     ? `${a}: Mình nhận việc chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này.`
-    : `${a}: Việc "${title}" mình xin dời hạn sang thứ Hai tuần sau.`;
+    : `${a}: Chốt dời hạn việc "${title}" sang thứ Hai tuần sau.`;
   return index === 1
     ? `${a}: ${b} chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này nhé.
 ${b}: Ok mình nhận, thứ Sáu gửi nhóm.`
