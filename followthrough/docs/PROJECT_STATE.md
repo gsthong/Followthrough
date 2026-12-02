@@ -1,5 +1,23 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-02
 
+## Chặng 3: SSE Realtime, Coordination & Analytics Dashboards, 1-Click Clarification, Zalo OCR & Templates — 2026-12-02
+Branch `feat/stage3-ux-realtime-ocr` (stacked on `7ab81cb`, local commit only — PR #11, PR #12, and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+
+- **Backend Endpoints & Infrastructure (`followthrough/apps/api/app/`, `infra/Caddyfile`):**
+  - `events_stream.py`: authenticated workspace-scoped SSE stream `GET /v1/events/stream` (`?once=1` test frame + 1.2s lightweight indexed watermark polling via short-lived sessions emitting `connected`, `workspace_changed`, and 20s keepalives); updated `infra/Caddyfile` with `flush_interval -1`.
+  - `analytics.py`: `GET /v1/analytics` computing real workspace/project SQL aggregates (`total_tasks`, `by_status`, `completion_rate`, `evidence_grounded_tasks`, `evidence_coverage_rate`, `duplicates_avoided`, `drifting_tasks`, `proposals.approval_rate`, `sources_by_provider`, 4-week `weekly_activity`).
+  - `ocr.py`: `POST /v1/capture/ocr` (6 calls/min rate limit, `403 CONSENT_REQUIRED`, `503 AI_UNAVAILABLE`, 5 MB size cap, strict magic-byte PNG/JPG/WebP validation returning editable `"Người gửi: Nội dung"` transcript via Vision chat completions with `ingested=False`).
+  - `invites.py`: added `WORKSPACE_TEMPLATES` (`general`, `sprint_tech`, `student_project`, `ops_handover`) to `POST /v1/workspaces/public`.
+- **Frontend UX Upgrades (`followthrough/apps/web/src/`):**
+  - `app/api/[...path]/route.ts`, `components/workspace.tsx`, `components/shell.tsx`, `lib/api.ts`: SSE streaming passthrough + `EventSource` listener triggering debounced refresh (`Trực tiếp` pill when active; `8s` fallback polling when offline/simulated), 6 MB OCR proxy limit, visually grouped sidebar navigation (`Hàng ngày`, `Tri thức & Nhóm`, `Hệ thống`), and tailored starter prompts (`first-steps.tsx`, `create-workspace.tsx`).
+  - `components/coordination-panel.tsx`, `components/analytics-panel.tsx`, `app/page.tsx`: added live Coordination Risk & Follow-up Drafts (`DEADLINE_DRIFT`, `OVERDUE`, `BLOCKED`, `NEEDS_OWNER`, `NEEDS_DUE`, copyable `BẢN NHÁP · CHƯA GỬI` cards) and Execution Analytics KPI cards + 4-week CSS bar chart to `/`.
+  - `app/inbox/page.tsx`, `components/image-ocr.tsx`, `app/capture/page.tsx`, `app/globals.css`: added 1-click due-date & owner clarification chips reading `proposal.clarification_options`, Zalo/Messenger screenshot OCR uploader (revealing consent checkbox upon file selection), raised `/capture` text budget from `20.000` to `80.000` chars matching Stage 2 chunking, and responsive CSS with 0 overflow at `375px`.
+- **Verification (Post-Final-Edit, Zero Secrets, Local `automation`/`sink` Stopped):**
+  - `apps/api`: `ruff check app tests` → clean; Postgres 16 full `pytest -q` → **220 passed, 0 skipped** (including `test_stage3_features.py` 5/5 + `test_stage2_ai.py` 14/14; 1 known Windows NTFS `chmod 0o600` failure in `test_calendar_oauth.py`, verified `0o600` on Linux earlier).
+  - `connectors`: `python -m pytest -q` → **76 passed**.
+  - `apps/web`: `npm run typecheck` + `npm run build` → exit **0** (17 routes); full `npx playwright test` against local `db`+`api`+`worker`+`web` → **66 passed, 4 skipped** (`LIVE_AI_E2E`-gated), **0 failed** across desktop + mobile (including `stage3-ux.spec.ts` 6/6); all local Docker containers stopped cleanly afterward.
+- **Next executable task:** Open PR #13 + deploy Stage 3 to VPS `3.107.40.202`, or continue into Chặng 4 (domain + Caddy reload, LLM failover, Trello 2-way webhook, Git cleanup/key rotation, pilot instrumentation, and stage live demo script).
+
 ## Chặng 2: Bilingual Hybrid Retrieval, Chunking, Grounded Decisions & 120-Event Live Benchmark — 2026-12-02
 Branch `feat/stage2-ai-hybrid-benchmark` — **PR #12** (`https://github.com/gsthong/momebeo/pull/12`, `state=open`, **NOT merged**, base: `feat/showcase-stage1-hardening`; PR #11 and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
 

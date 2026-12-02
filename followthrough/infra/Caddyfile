@@ -5,5 +5,7 @@ followthrough.3-107-40-202.sslip.io {
         Referrer-Policy no-referrer
         X-Frame-Options DENY
     }
-    reverse_proxy 127.0.0.1:3100
+    reverse_proxy 127.0.0.1:3100 {
+        flush_interval -1
+    }
 }

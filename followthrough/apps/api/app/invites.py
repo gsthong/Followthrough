@@ -8,6 +8,7 @@ import hashlib
 import secrets
 import unicodedata
 from datetime import UTC, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
@@ -117,13 +118,24 @@ def invite_json(invite: WorkspaceInvite | None) -> dict:
     }
 
 
-def create_public_workspace(db, workspace_name: str, display_name: str) -> dict:
+WORKSPACE_TEMPLATES: dict[str, dict[str, str]] = {
+    "general": {"project_name": "Dự án chính"},
+    "sprint_tech": {"project_name": "Sprint & Xử lý sự cố"},
+    "student_project": {"project_name": "Đồ án & Nghiên cứu nhóm"},
+    "ops_handover": {"project_name": "Bàn giao ca & Đối tác"},
+}
+
+
+def create_public_workspace(
+    db, workspace_name: str, display_name: str, *, template: str = "general"
+) -> dict:
     name = clean_name(workspace_name)
     admin_name = clean_name(display_name)
+    tmpl = WORKSPACE_TEMPLATES.get(template, WORKSPACE_TEMPLATES["general"])
     workspace = Workspace(name=name, synthetic=True, kind="public_trial")
     db.add(workspace)
     db.flush()
-    project = Project(workspace_id=workspace.id, name="Dự án chính")
+    project = Project(workspace_id=workspace.id, name=tmpl["project_name"])
     person = Person(
         workspace_id=workspace.id, display_name=admin_name, aliases=[admin_name], role="admin"
     )
@@ -189,6 +201,7 @@ class PublicWorkspaceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace_name: str = Field(min_length=1, max_length=120)
     display_name: str = Field(min_length=1, max_length=120)
+    template: Literal["general", "sprint_tech", "student_project", "ops_handover"] = "general"
 
 
 class JoinInput(BaseModel):
@@ -209,7 +222,7 @@ def require_invitable(context):
 
 @router.post("/v1/workspaces/public", status_code=201)
 def public_workspace(body: PublicWorkspaceCreate, db=Depends(get_db)):
-    return create_public_workspace(db, body.workspace_name, body.display_name)
+    return create_public_workspace(db, body.workspace_name, body.display_name, template=body.template)
 
 
 @router.post("/v1/join", status_code=201)

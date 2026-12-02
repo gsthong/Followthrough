@@ -6,13 +6,21 @@ import { isDemoSession } from '@/lib/api';
 
 // Suggestion texts are inserted into the editor and processed by the live model, never as fixtures.
 // With nobody else in the workspace the speaker assigns the work to themself, so the owner is a real member.
-export function suggestion(index: 1 | 2, a: string, b: string | null, taskTitle?: string) {
-  const title = taskTitle || 'Chuẩn bị slide báo cáo tiến độ';
+export function suggestion(index: 1 | 2, a: string, b: string | null, taskTitle?: string, projectName?: string) {
+  const defaultTitle =
+    projectName === 'Sprint & Xử lý sự cố'
+      ? 'Xử lý lỗi timeout cổng thanh toán VietQR'
+      : projectName === 'Đồ án & Nghiên cứu nhóm'
+        ? 'Hoàn thiện báo cáo thử nghiệm mô hình AI'
+        : projectName === 'Bàn giao ca & Đối tác'
+          ? 'Đối soát chứng từ bàn giao ca tối cho đối tác'
+          : 'Chuẩn bị slide báo cáo tiến độ';
+  const title = taskTitle || defaultTitle;
   if (!b) return index === 1
-    ? `${a}: Mình nhận việc chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này.`
+    ? `${a}: Mình nhận việc ${title.toLowerCase()}, hạn thứ Sáu tuần này.`
     : `${a}: Chốt dời hạn việc "${title}" sang thứ Hai tuần sau.`;
   return index === 1
-    ? `${a}: ${b} chuẩn bị slide báo cáo tiến độ, hạn thứ Sáu tuần này nhé.
+    ? `${a}: ${b} ${title.toLowerCase()}, hạn thứ Sáu tuần này nhé.
 ${b}: Ok mình nhận, thứ Sáu gửi nhóm.`
     : `${b}: Việc "${title}" mình xin dời hạn sang thứ Hai tuần sau nhé.
 ${a}: Ok, dời hạn sang thứ Hai.`;

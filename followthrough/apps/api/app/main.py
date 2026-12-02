@@ -18,6 +18,7 @@ from followthrough_connectors.slack import make_slack_router
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.analytics import router as analytics_router
 from app.assistant import router as assistant_router
 from app.audio import router as audio_router
 from app.auth import create_demo, current, session_payload, token_hash
@@ -40,11 +41,13 @@ from app.db import (
 )
 from app.dependency_routes import router as dependency_router
 from app.discord_bot import router as discord_router
+from app.events_stream import router as events_stream_router
 from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
 from app.invites import router as invites_router
 from app.minutes import router as minutes_router
+from app.ocr import router as ocr_router
 from app.operator_routes import router as operator_router
 from app.project_graph import router as project_graph_router
 from app.schemas import (
@@ -260,6 +263,9 @@ app.include_router(calendar_router)
 app.include_router(dependency_router)
 app.include_router(project_graph_router)
 app.include_router(team_brief_router)
+app.include_router(events_stream_router)
+app.include_router(analytics_router)
+app.include_router(ocr_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)
 app.include_router(telegram_setup_router)
