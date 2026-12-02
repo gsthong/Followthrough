@@ -1,7 +1,12 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-02
 
 ## Chặng 3: SSE Realtime, Coordination & Analytics Dashboards, 1-Click Clarification, Zalo OCR & Templates — 2026-12-02
-Branch `feat/stage3-ux-realtime-ocr` (stacked on `7ab81cb`, local commit only — PR #11, PR #12, and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+Branch `feat/stage3-ux-realtime-ocr` — **PR #13** (`https://github.com/gsthong/momebeo/pull/13`, `state=open`, **NOT merged**, base: `feat/stage2-ai-hybrid-benchmark`; PR #11, PR #12, and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+
+- **VPS Deployment (`3.107.40.202` / `https://followthrough.3-107-40-202.sslip.io`):**
+  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T163219Z` (`followthrough.dump` 103K, `.env` 948B `0600`); previous images tagged `followthrough-api:pre-ce30002-20261202T163219Z` and `followthrough-web:pre-ce30002-20261202T163219Z`; pre-deploy DB count `71` tasks.
+  - Deployed `git archive ce30002` to `/opt/followthrough-releases/ce30002` with existing VPS `.env` copied verbatim (`cmp` verified identical), rebuilt `api` and `web`, recreated `api`, `web`, and `proxy` (Caddy `flush_interval -1`), and switched symlink `/opt/followthrough/current -> /opt/followthrough-releases/ce30002`.
+  - Live runtime verification on VPS Showcase (`48a504f0-8633-43d8-a481-ec32b487eb41`): `GET /v1/events/stream?once=1` returned `200 text/event-stream` (`event: connected`), `GET /v1/analytics` returned real metrics (`total_tasks=1`, `duplicates_avoided=1`, `evidence_coverage_rate=1.0`, `sources_by_provider={"manual":1,"slack":1}`), `GET /v1/projects/{id}/coordination` returned live `followup_drafts=1`, `GET /v1/integrations` preserved `slack=connected`, `trello=connected`, `asr=configured`, Postgres preserved **71** tasks, and all 15 public HTTPS routes returned HTTP **200** with zero errors or secrets in logs.
 
 - **Backend Endpoints & Infrastructure (`followthrough/apps/api/app/`, `infra/Caddyfile`):**
   - `events_stream.py`: authenticated workspace-scoped SSE stream `GET /v1/events/stream` (`?once=1` test frame + 1.2s lightweight indexed watermark polling via short-lived sessions emitting `connected`, `workspace_changed`, and 20s keepalives); updated `infra/Caddyfile` with `flush_interval -1`.
