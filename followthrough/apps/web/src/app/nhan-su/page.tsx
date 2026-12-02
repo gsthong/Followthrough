@@ -9,7 +9,7 @@ import { workspaceSource } from '@/lib/hr/workspace-source';
 import { channelText, statusText, type HrActivity, type HrDataset, type HrSource, type HrStatus, type HrTask } from '@/lib/hr/types';
 
 const sources: HrSource[] = [sampleSource, workspaceSource];
-const laneColors = ['#6359d8', '#4f8a70', '#aa8243', '#b5577f', '#3d7fb0', '#8a6cc9', '#5f6b7a', '#c0713a'];
+const laneColors = ['#1548D8', '#156A43', '#B45309', '#B42318', '#0F766E', '#475569', '#0369A1', '#7C2D12'];
 const UNKNOWN = '__unknown__';
 const MAX_LANES = 8;
 const PAGE = 25;
@@ -90,7 +90,7 @@ export default function HrDashboard() {
 
   return <div className="page hr-page">
     <div className="page-heading">
-      <div><div className="eyebrow">DÀNH CHO NHÂN SỰ · CHỈ XEM</div><h1>Ai đang làm gì, việc đến đâu.</h1><p>Toàn cảnh hoạt động của nhóm theo thời gian và theo từng người. Trang này chỉ đọc, không thay đổi công việc nào.</p></div>
+      <div><div className="page-meta-line">Dành cho Nhân sự · Chế độ chỉ xem</div><h1>Ai đang làm gì, việc đến đâu.</h1><p>Toàn cảnh hoạt động của nhóm theo thời gian và theo từng người. Trang này chỉ đọc, không thay đổi công việc nào.</p></div>
       <div className="hr-source" role="group" aria-label="Nguồn dữ liệu">{sources.map(item => { const disabled = item.id === 'workspace' && !canUseWorkspace; return <button key={item.id} type="button" className={sourceId === item.id ? 'active' : ''} aria-pressed={sourceId === item.id} disabled={disabled} title={disabled ? 'Mở không gian làm việc để xem dữ liệu thật' : item.description} onClick={() => { chose.current = true; setSourceId(item.id); }}>{item.label}</button>; })}</div>
     </div>
     {data?.isSample && <div className="hr-sample-banner" role="note"><span className="tag lilac">DỮ LIỆU MẪU</span><span>{source.id === 'workspace' ? 'Dữ liệu giả lập từ workspace dùng thử, không phải hồ sơ nhân viên thật.' : 'Nhóm và hoạt động dưới đây là hư cấu, dùng để xem trước khi kết nối Slack, Discord, Trello thật.'}</span></div>}

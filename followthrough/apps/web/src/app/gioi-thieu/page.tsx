@@ -76,7 +76,7 @@ export default function Landing() {
     if (hub.session) { router.push('/'); return; }
     if (await hub.start()) router.push('/'); else setFailed(true);
   };
-  const cta = (label: string) => <button type="button" className="button primary lp-cta" disabled={hub.loading && !hub.session} onClick={() => { void start(); }}>{label}<Icon name="arrow" size={18}/></button>;
+  const cta = (label: string, variant: 'primary' | 'secondary' = 'primary') => <button type="button" className={`button ${variant} lp-cta`} disabled={hub.loading && !hub.session} onClick={() => { void start(); }}>{label}<Icon name="arrow" size={18}/></button>;
   return <div className="lp">
     <a href="#lp-main" className="skip-link">Đến nội dung chính</a>
     <header className="lp-nav">
@@ -87,15 +87,15 @@ export default function Landing() {
     <main id="lp-main">
       <section className="lp-hero">
         <div className="lp-hero-copy">
-          <span className="eyebrow">TỪ HỘI THOẠI ĐẾN THỰC THI</span>
+          <span className="tag neutral">Từ hội thoại đến thực thi</span>
           <h1>Đã chốt trong họp, đã hứa trên chat.<br/><em>Đừng để việc trôi đi.</em></h1>
           <p className="lp-lead">FOLLOWTHROUGH đọc biên bản họp và tin nhắn nhóm, ghi lại ai nhận việc gì, hạn khi nào, kèm đúng câu nói làm bằng chứng. Khi cuộc trò chuyện thay đổi, chính công việc đó được cập nhật, không sinh bản sao.</p>
-          <div className="lp-actions"><Link className="button primary lp-cta" href="/">Tạo workspace cho nhóm<Icon name="arrow" size={18}/></Link>{cta('Mở không gian dùng thử')}<a className="button secondary lp-cta" href="#vong-doi">Xem một việc qua 5 lần thay đổi</a></div>
+          <div className="lp-actions"><Link className="button primary lp-cta" href="/">Tạo workspace cho nhóm<Icon name="arrow" size={18}/></Link>{cta('Mở không gian dùng thử', 'secondary')}<a className="button ghost lp-cta" href="#vong-doi">Xem một việc qua 5 lần thay đổi</a></div>
           {failed && <p className="lp-error" role="alert">Chưa mở được không gian dùng thử. Máy chủ có thể đang tạm nghỉ, hãy thử lại sau ít phút.</p>}
           <small className="lp-fine">Không cần tài khoản · Dữ liệu mẫu được gắn nhãn · Xử lý AI/ghi âm cần sự đồng ý riêng</small>
         </div>
         <div className="lp-hero-card panel" aria-label="Ví dụ một công việc qua nhiều nguồn">
-          <div className="lp-card-head"><span className="tag indigo">MỘT CÔNG VIỆC</span><span className="lp-card-id">cùng một mã định danh</span></div>
+          <div className="lp-card-head"><span className="tag indigo">Một công việc</span><span className="lp-card-id">cùng một mã định danh</span></div>
           <h3>Hoàn thiện tài liệu API thanh toán</h3>
           <div className="lp-card-meta"><span className="avatar indigo">A</span>An · hạn 29/11</div>
           <ol className="lp-mini-timeline">{lifecycle.map(item => <li key={item.result}><span className="lp-dot"/><strong>{item.result}</strong><span>{item.who}: “{item.text.length > 48 ? item.text.slice(0, 48) + '…' : item.text}”</span></li>)}</ol>
@@ -104,33 +104,33 @@ export default function Landing() {
       </section>
 
       <section className="lp-section">
-        <div className="lp-section-head"><span className="eyebrow">VẤN ĐỀ</span><h2>Những câu nói quen thuộc làm việc bị trôi.</h2><p>Mỗi nhóm đều có những câu như thế này trong một ngày. Đây là cách FOLLOWTHROUGH xử lý từng câu.</p></div>
+        <div className="lp-section-head"><h2>Những câu nói quen thuộc làm việc bị trôi.</h2><p>Mỗi nhóm đều có những câu như thế này trong một ngày. Đây là cách FOLLOWTHROUGH xử lý từng câu.</p></div>
         <div className="lp-phrases">{phrases.map(item => <article key={item.tag} className="lp-phrase panel"><p className="lp-quote">“{item.quote}”</p><span className="tag mint">{item.tag}</span><p>{item.answer}</p></article>)}</div>
       </section>
 
       <section className="lp-section" id="cach-hoat-dong">
-        <div className="lp-section-head"><span className="eyebrow">CÁCH HOẠT ĐỘNG</span><h2>Ba bước, một nguồn sự thật.</h2><p>Dù việc được nhắc ở Slack, trong cuộc họp hay qua Telegram, tất cả trỏ về cùng một công việc.</p></div>
-        <ol className="lp-steps">{steps.map((step, index) => <li key={step.title} className="panel"><span className="lp-step-no">Bước {index + 1}</span><span className="metric-icon lp-step-icon"><Icon name={step.icon}/></span><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
+        <div className="lp-section-head"><h2>Ba bước, một nguồn sự thật.</h2><p>Dù việc được nhắc ở Slack, trong cuộc họp hay qua Telegram, tất cả trỏ về cùng một công việc.</p></div>
+        <ol className="lp-steps">{steps.map((step, index) => <li key={step.title}><span className="lp-step-no">Bước 0{index + 1}</span><h3>{step.title}</h3><p>{step.text}</p></li>)}</ol>
       </section>
 
       <section className="lp-section" id="vong-doi">
-        <div className="lp-section-head"><span className="eyebrow">XEM TRƯỚC</span><h2>Một công việc, năm lần thay đổi, vẫn là một.</h2><p>Kịch bản mẫu có sẵn trong bản dùng thử. Năm câu nói đến từ nhiều thời điểm, kết quả là một công việc với năm dấu mốc trong lịch sử.</p></div>
+        <div className="lp-section-head"><h2>Một công việc, năm lần thay đổi, vẫn là một.</h2><p>Kịch bản mẫu có sẵn trong bản dùng thử. Năm câu nói đến từ nhiều thời điểm, kết quả là một công việc với năm dấu mốc trong lịch sử.</p></div>
         <ol className="lp-lifecycle panel">{lifecycle.map((item, index) => <li key={item.result}><span className="lp-life-no">{index + 1}</span><div className="lp-life-body"><p className="lp-quote"><strong>{item.who}:</strong> “{item.text}”</p><div className="lp-life-result"><span className="tag indigo">{item.result}</span><span>{item.detail}</span></div></div></li>)}</ol>
         <p className="lp-note">Đây là dữ liệu mẫu chạy qua đúng cơ sở dữ liệu và quy trình thật, được gắn nhãn DEMO_FIXTURE. Với AI thật, một ca sửa yêu cầu từ “BCD” sang “TEF” đã được kiểm tra giữ nguyên một công việc. Đó là một ca thử, không phải số đo độ chính xác.</p>
       </section>
 
       <section className="lp-section" id="tinh-huong">
-        <div className="lp-section-head"><span className="eyebrow">TÌNH HUỐNG</span><h2>Ba lúc nhóm cần nó nhất.</h2></div>
-        <div className="lp-situations">{situations.map(item => <article key={item.title} className="panel"><span className="metric-icon lp-step-icon"><Icon name={item.icon}/></span><h3>{item.title}</h3><p>{item.text}</p></article>)}</div>
+        <div className="lp-section-head"><h2>Ba lúc nhóm cần nó nhất.</h2></div>
+        <div className="lp-situations">{situations.map(item => <article key={item.title} className="panel"><Icon name={item.icon} size={20}/><h3>{item.title}</h3><p>{item.text}</p></article>)}</div>
       </section>
 
       <section className="lp-section" id="trang-thai">
-        <div className="lp-section-head"><span className="eyebrow">TRẠNG THÁI THẬT</span><h2>Nói rõ cái gì đang chạy, cái gì chưa.</h2><p>Bản thử nghiệm không giả vờ đã kết nối. Bảng dưới đây khớp với tài liệu kiểm thử của dự án.</p></div>
+        <div className="lp-section-head"><h2>Nói rõ cái gì đang chạy, cái gì chưa.</h2><p>Bản thử nghiệm không giả vờ đã kết nối. Bảng dưới đây khớp với tài liệu kiểm thử của dự án.</p></div>
         <div className="lp-status">{status.map(group => <article key={group.label} className="panel"><div className="lp-status-head"><span className={`tag ${group.tone}`}>{group.label}</span><small>{group.note}</small></div><ul>{group.items.map(item => <li key={item}>{item}</li>)}</ul></article>)}</div>
         <ul className="lp-principles">{principles.map(item => <li key={item}><Icon name="check" size={16}/>{item}</li>)}</ul>
       </section>
 
-      <section className="lp-final panel">
+      <section className="lp-final">
         <h2>Thử ngay với dữ liệu giả lập.</h2>
         <p>Không cần tài khoản. Mỗi phiên dùng thử là một không gian riêng, đặt lại được bất cứ lúc nào.</p>
         <div className="lp-actions lp-actions-center">{cta('Mở không gian dùng thử')}<Link className="button secondary lp-cta" href="/nhan-su">Xem bảng theo dõi cho HR</Link></div>

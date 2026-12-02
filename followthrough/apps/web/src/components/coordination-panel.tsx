@@ -60,7 +60,7 @@ export function CoordinationPanel({ onOpenTask }: { onOpenTask: (taskId: string)
   return (
     <section className="coordination-panel panel" aria-label="Điều phối rủi ro và nhắc việc">
       <div className="section-title">
-        <h2><span className="section-dot" />Rủi ro thực thi &amp; Bản nháp nhắc việc</h2>
+        <h2>Rủi ro thực thi &amp; Bản nháp nhắc việc</h2>
         <span className={`tag ${totalRisks > 0 ? 'amber' : 'mint'}`}>
           {totalRisks > 0 ? `${totalRisks} điểm cần chú ý` : 'Chưa ghi nhận rủi ro'}
         </span>

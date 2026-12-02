@@ -1,4 +1,20 @@
-# FOLLOWTHROUGH integrated checkpoint —2026-12-02
+# FOLLOWTHROUGH integrated checkpoint —2026-12-03
+
+## Redesign UI/UX: Precision Commitment Ledger (Anti-AI-Slop) — 2026-12-03
+Branch `feat/design-system-revamp` (local commits only, stacked on `feat/stage3-ux-realtime-ocr`; PR #11/#12/#13 and `master` untouched; not pushed or deployed to VPS pending user approval; Google Calendar, Discord, and Telegram remain untouched for teammate handoff).
+
+- **Design System Spec (`followthrough/docs/DESIGN.md`):**
+  - Synthesized from the two reverse-engineering sessions (`Website Design Reverse Engineering And Prototyping` [50-site architecture + RYUX gates] and `followthrough_design_reverse_engineering.md` [33-site CSS extraction via `maiconlara/design-system-extraction`]).
+  - Palette: single neutral Cool Slate surface family (`#F4F5F7` canvas, `#FBFBFC` rail, `#FFFFFF` sheet, `#ECEFF3` sunken column, `#0F172A` dark slate focal card), single Cobalt action accent (`#1548D8` / `#1037A8`, `7.12:1` AAA), archival amber evidence highlight (`#FEF3C7` / `#D97706`, `16.03:1` AAA), and WCAG 2.1 AA+ semantic status tokens (`>= 6.0:1`). Zero lavender fills/borders (`0` hits) and zero resting card drop-shadows (`1px` hairline structural borders only; `--shadow-overlay` reserved for Drawers/Modals/Toasts).
+  - Strict 4-tier Vietnamese typography (`Be Vietnam Pro` + `JetBrains Mono` via `next/font/google`): `12px`, `14px` (`body`), `18px`, `24px` (`H1`/KPIs with `tabular-nums`), plus hero `clamp(...)`. Zero `font-size < 12px` rules in `globals.css` (`0` hits vs `443` previously).
+- **Frontend Overhaul (`followthrough/apps/web/src/`):**
+  - `app/layout.tsx` & `app/globals.css`: loaded `Be_Vietnam_Pro` + `JetBrains_Mono`, rewrote `globals.css` with token-driven semantic styles across all 17 routes, `@media (prefers-reduced-motion: reduce)` and `@media (prefers-reduced-transparency: reduce)`.
+  - Anti-slop JSX cleanup across `shell.tsx`, `icons.tsx`, `page.tsx`, `assistant/page.tsx`, `inbox/page.tsx`, `capture/page.tsx`, `tasks/page.tsx`, `task-card.tsx`, `task-detail.tsx`, `workflow/page.tsx`, `sync-overview.tsx`, `projects/page.tsx`, `meetings/page.tsx`, `decisions/page.tsx`, `integrations/page.tsx`, `settings/page.tsx`, `nhan-su/page.tsx`, `gioi-thieu/page.tsx`, `join/[code]/page.tsx`, `first-steps.tsx`, and `coordination-panel.tsx`: removed ALL-CAPS `.eyebrow` spam, `.metric-icon` pastel boxes, decorative `spark` icons, tilted mockup blocks, nested static card boxes, duplicate sidebar icons (added distinct `workflow` and `assistant` SVGs), replaced 66 purple inline styles in `workflow`/`sync-overview` with semantic classes + `16px` dot-grid SVG canvas, and preserved the authentic 3-bar `-13deg` `followthrough.` brand mark + 100% of Playwright selectors.
+- **Verified Post-Final-Edit (All Local Docker Stopped Afterward):**
+  - Static design gates: `CSS font-size < 12px` count = **`0`**, legacy lavender hex hits = **`0`**, AI-slop JSX/CSS markers = **`0`**, `tsc --noEmit` exit **`0`**, `next build` exit **`0`** (17 routes, `Be Vietnam Pro` + `JetBrains Mono`).
+  - Full Playwright E2E against local rebuilt `db`+`api`+`worker`+`web` (`http://127.0.0.1:3100`): **`66 passed, 4 skipped`** (`LIVE_AI_E2E`), **`0 failed`** across desktop & mobile.
+  - Real Chromium render check (`1440×900` desktop & `390×844` mobile): `scrollWidth <= innerWidth` (`overflow=false`) across all checked routes, `bodyFont="Be Vietnam Pro"`, `bodySize=14px`, `h1Size=24px`, `topbarHeight=52px`.
+- **Next executable task:** Present the new design spec and rendered previews to the user for approval before opening a PR or deploying to the VPS (`3.107.40.202`).
 
 ## Chặng 3: SSE Realtime, Coordination & Analytics Dashboards, 1-Click Clarification, Zalo OCR & Templates — 2026-12-02
 Branch `feat/stage3-ux-realtime-ocr` — **PR #13** (`https://github.com/gsthong/momebeo/pull/13`, `state=open`, **NOT merged**, base: `feat/stage2-ai-hybrid-benchmark`; PR #11, PR #12, and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).

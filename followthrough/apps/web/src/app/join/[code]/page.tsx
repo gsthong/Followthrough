@@ -21,7 +21,7 @@ export default function Join() {
     setDone(true);
   };
   return <section className="welcome"><div className="welcome-copy">
-    <span className="eyebrow">KHÔNG CẦN TÀI KHOẢN</span>
+    <span className="tag neutral">Không cần tài khoản</span>
     <h1>Tham gia workspace</h1>
     <div className="capture-tabs" role="tablist" aria-label="Cách vào workspace">
       <button role="tab" type="button" aria-selected={tab === 'join'} onClick={() => { setTab('join'); setError(''); }}>Tôi mới vào</button>
