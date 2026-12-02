@@ -134,18 +134,9 @@ def safe_error(status, code, request_id):
 
 
 def may_review(db, context, proposal):
-    """Admins review everything; owners review changes to their task; in a no-login team
-    workspace any member may confirm a new task, since every teammate is an equal guest."""
-    if context["person"].role == "admin":
-        return True
-    if proposal.operation == "CREATE" and not proposal.target_id:
-        return context["workspace"].kind == "public_trial"
-    if not proposal.target_id:
-        return False
-    return (
-        scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
-        == context["person"].id
-    )
+    from app.engine import may_review as rule
+
+    return rule(db, context["workspace"], context["person"], proposal)
 
 
 def is_demo(workspace):

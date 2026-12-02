@@ -243,6 +243,22 @@ def accept_proposal(db, proposal, reviewer, correction=None):
     return task
 
 
+# Workspaces where every member is an equal guest: anyone may confirm a brand-new task.
+OPEN_REVIEW_KINDS = {"public_trial", "showcase"}
+
+
+def may_review(db, workspace, person, proposal):
+    """Admins review everything; owners review changes to their task; in an open-review
+    workspace (no-login team, Slack showcase) any member may confirm a new task."""
+    if person.role == "admin":
+        return True
+    if proposal.operation == "CREATE" and not proposal.target_id:
+        return workspace.kind in OPEN_REVIEW_KINDS
+    if not proposal.target_id:
+        return False
+    return scoped(db, Task, proposal.target_id, workspace.id).owner_id == person.id
+
+
 def review_authority(db, source, actor):
     """Whose authority applies to automatic changes: the signed-in submitter when recorded,
     otherwise the verified speaker (messenger bridges). actor_id alone is only attribution."""

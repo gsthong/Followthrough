@@ -61,6 +61,26 @@ class SlackEnrollment(BaseModel):
     project_id: str
     notify_results: bool = False
     consent_to_process: bool
+    # Showcase only: whoever posts in the enabled channel becomes a plain member.
+    auto_enroll: bool = False
+
+
+SLACK_AUTO_ENROLL_MAX_PEOPLE = 60
+
+
+def slack_member_name(raw: str, user_id: str, people) -> str:
+    """A new person, never an existing one: a Slack name equal to a member's gets a suffix."""
+    from app.invites import clean_name
+
+    try:
+        name = clean_name((raw or "")[:100])
+    except HTTPException:
+        name = "Slack " + user_id
+    taken = {person.display_name.casefold() for person in people}
+    for candidate in (name, f"{name} (Slack)", f"{name} (Slack {user_id[-4:]})"):
+        if candidate.casefold() not in taken:
+            return candidate
+    return "Slack " + user_id
 
 
 async def slack_get(method, params=None):
@@ -99,6 +119,8 @@ async def connect_slack(
     operator_grant(x_operator_token)
     if not body.consent_to_process or not slack_configured():
         raise HTTPException(403 if not body.consent_to_process else 503, "SLACK_SETUP_REQUIRED")
+    if body.auto_enroll and context["workspace"].kind != "showcase":
+        raise HTTPException(422, "AUTO_ENROLL_SHOWCASE_ONLY")
     scoped(db, Project, body.project_id, context["workspace"].id)
     auth = await slack_get("auth.test")
     if auth.get("team_id") != body.team_id:
@@ -140,6 +162,7 @@ async def connect_slack(
         "bot_user_id": auth.get("user_id"),
         "consent": True,
         "notify_results": body.notify_results,
+        "auto_enroll": body.auto_enroll,
     }
     route = db.scalar(
         select(ChannelRoute).where(
@@ -303,54 +326,138 @@ async def socket_bind_slack(
     return bind_slack_workspace_db(db, context["workspace"], context["person"], auth)
 
 
+def _slack_route(db, team_id, channel_id):
+    connections = db.scalars(
+        select(IntegrationConnection).where(
+            IntegrationConnection.provider == "slack",
+            IntegrationConnection.external_workspace_id == team_id,
+            IntegrationConnection.status == "connected",
+        )
+    ).all()
+    if len(connections) != 1:
+        return None, None
+    route = db.scalar(
+        select(ChannelRoute).where(
+            ChannelRoute.workspace_id == connections[0].workspace_id,
+            ChannelRoute.provider == "slack",
+            ChannelRoute.external_workspace_id == team_id,
+            ChannelRoute.channel_id == channel_id,
+            ChannelRoute.enabled.is_(True),
+        )
+    )
+    return (connections[0], route) if route else (None, None)
+
+
+def _slack_identity(db, connection, team_id, user_id, verified=True):
+    query = select(ExternalIdentity).where(
+        ExternalIdentity.workspace_id == connection.workspace_id,
+        ExternalIdentity.provider == "slack",
+        ExternalIdentity.external_workspace_id == team_id,
+        ExternalIdentity.external_user_id == user_id,
+    )
+    return db.scalar(query.where(ExternalIdentity.verified.is_(True)) if verified else query)
+
+
+def _auto_enrolls(db, connection):
+    workspace = db.get(Workspace, connection.workspace_id)
+    return bool(connection.config.get("auto_enroll")) and workspace.kind == "showcase"
+
+
+def _slack_ctx(connection, route, person, team_id, channel_id, user_id):
+    return {
+        "workspace_id": connection.workspace_id,
+        "project_id": route.project_id,
+        "person_id": person.id,
+        "is_admin": person.role == "admin",
+        "enabled": True,
+        "bot_user_id": connection.config.get("bot_user_id"),
+        "team_id": team_id,
+        "channel_id": channel_id,
+        "user_id": user_id,
+    }
+
+
 class SlackBridge:
     async def slack_context(self, team_id, channel_id, user_id):
         def lookup():
             with SessionLocal() as db:
-                connections = db.scalars(
-                    select(IntegrationConnection).where(
-                        IntegrationConnection.provider == "slack",
-                        IntegrationConnection.external_workspace_id == team_id,
-                        IntegrationConnection.status == "connected",
-                    )
-                ).all()
-                if len(connections) != 1:
+                connection, route = _slack_route(db, team_id, channel_id)
+                if connection is None:
                     return None
-                connection = connections[0]
-                route = db.scalar(
-                    select(ChannelRoute).where(
-                        ChannelRoute.workspace_id == connection.workspace_id,
-                        ChannelRoute.provider == "slack",
-                        ChannelRoute.external_workspace_id == team_id,
-                        ChannelRoute.channel_id == channel_id,
-                        ChannelRoute.enabled.is_(True),
-                    )
-                )
-                identity = db.scalar(
-                    select(ExternalIdentity).where(
-                        ExternalIdentity.workspace_id == connection.workspace_id,
-                        ExternalIdentity.provider == "slack",
-                        ExternalIdentity.external_workspace_id == team_id,
-                        ExternalIdentity.external_user_id == user_id,
-                        ExternalIdentity.verified.is_(True),
-                    )
-                )
-                if route is None or identity is None:
-                    return None
+                identity = _slack_identity(db, connection, team_id, user_id)
+                if identity is None:
+                    return "enroll" if _auto_enrolls(db, connection) else None
                 person = scoped(db, Person, identity.person_id, connection.workspace_id)
-                return {
-                    "workspace_id": connection.workspace_id,
-                    "project_id": route.project_id,
-                    "person_id": person.id,
-                    "is_admin": person.role == "admin",
-                    "enabled": True,
-                    "bot_user_id": connection.config.get("bot_user_id"),
-                    "team_id": team_id,
-                    "channel_id": channel_id,
-                    "user_id": user_id,
-                }
+                return _slack_ctx(connection, route, person, team_id, channel_id, user_id)
 
-        return await asyncio.to_thread(lookup)
+        found = await asyncio.to_thread(lookup)
+        if found != "enroll":
+            return found
+        # Confirm the poster with Slack itself: same team, a human, not deactivated.
+        try:
+            user = (await slack_get("users.info", {"user": user_id})).get("user") or {}
+        except HTTPException:
+            return None
+        if (
+            user.get("team_id") != team_id
+            or user.get("deleted")
+            or user.get("is_bot")
+            or user.get("is_app_user")
+        ):
+            return None
+        profile = user.get("profile") or {}
+        raw_name = (
+            profile.get("display_name")
+            or profile.get("real_name")
+            or user.get("real_name")
+            or user.get("name")
+            or ""
+        )
+
+        def enroll():
+            with SessionLocal() as db:
+                connection, route = _slack_route(db, team_id, channel_id)
+                if connection is None or not _auto_enrolls(db, connection):
+                    return None
+                # Serialize name and size checks per workspace.
+                db.scalar(
+                    select(Workspace)
+                    .where(Workspace.id == connection.workspace_id)
+                    .with_for_update()
+                )
+                identity = _slack_identity(db, connection, team_id, user_id, verified=False)
+                if identity is not None:
+                    identity.verified = True
+                    person = scoped(db, Person, identity.person_id, connection.workspace_id)
+                else:
+                    people = db.scalars(
+                        select(Person).where(Person.workspace_id == connection.workspace_id)
+                    ).all()
+                    if len(people) >= SLACK_AUTO_ENROLL_MAX_PEOPLE:
+                        return None
+                    name = slack_member_name(raw_name, user_id, people)
+                    person = Person(
+                        workspace_id=connection.workspace_id,
+                        display_name=name,
+                        aliases=[name],
+                        role="member",
+                    )
+                    db.add(person)
+                    db.flush()
+                    db.add(
+                        ExternalIdentity(
+                            workspace_id=connection.workspace_id,
+                            person_id=person.id,
+                            provider="slack",
+                            external_workspace_id=team_id,
+                            external_user_id=user_id,
+                            verified=True,
+                        )
+                    )
+                db.commit()
+                return _slack_ctx(connection, route, person, team_id, channel_id, user_id)
+
+        return await asyncio.to_thread(enroll)
 
     async def enqueue_slack(
         self,
@@ -548,10 +655,10 @@ class SlackBridge:
 
         def review():
             from app.db import Proposal
-            from app.engine import accept_proposal
+            from app.engine import accept_proposal, may_review
 
             with SessionLocal() as db:
-                db.scalar(
+                workspace = db.scalar(
                     select(Workspace)
                     .where(Workspace.id == context["workspace_id"])
                     .with_for_update()
@@ -559,11 +666,8 @@ class SlackBridge:
                 proposal = scoped(db, Proposal, proposal_id, context["workspace_id"], lock=True)
                 if proposal.expected_version != expected_version:
                     raise HTTPException(409, "VERSION_CONFLICT")
-                if not context["is_admin"] and (
-                    not proposal.target_id
-                    or scoped(db, Task, proposal.target_id, context["workspace_id"]).owner_id
-                    != context["person_id"]
-                ):
+                person = scoped(db, Person, context["person_id"], context["workspace_id"])
+                if not may_review(db, workspace, person, proposal):
                     raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
                 if proposal.status != "pending":
                     raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
