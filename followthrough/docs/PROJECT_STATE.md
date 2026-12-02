@@ -1,7 +1,12 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-02
 
 ## Chặng 2: Bilingual Hybrid Retrieval, Chunking, Grounded Decisions & 120-Event Live Benchmark — 2026-12-02
-Branch `feat/stage2-ai-hybrid-benchmark` (stacked on `72bde45`, local commit only — PR #11 on `feat/showcase-stage1-hardening` and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+Branch `feat/stage2-ai-hybrid-benchmark` — **PR #12** (`https://github.com/gsthong/momebeo/pull/12`, `state=open`, **NOT merged**, base: `feat/showcase-stage1-hardening`; PR #11 and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+
+- **VPS Deployment (`3.107.40.202` / `https://followthrough.3-107-40-202.sslip.io`):**
+  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T160505Z` (`followthrough.dump` 103K, `.env` 948B `0600`); previous images tagged `followthrough-api:pre-d58298c-20261202T160505Z` and `followthrough-web:pre-d58298c-20261202T160505Z`; pre-deploy DB count `71` tasks.
+  - Deployed `git archive d58298c` to `/opt/followthrough-releases/d58298c` with existing VPS `.env` copied verbatim (`cmp` verified identical), rebuilt `api` and `web`, and switched symlink `/opt/followthrough/current -> /opt/followthrough-releases/d58298c`.
+  - Verified Postgres preserved all **71** tasks, applied `0006_retrieval_and_clarifications` (`proposals.clarification_options` `jsonb`, `tasks.embedding` `jsonb`), `worker` running `concurrency=4`, `9router.service` active, `followthrough-automation-1` Slack/Trello tokens intact (7 threads), `GET /v1/integrations` returning `slack=connected`, `trello=connected`, `asr=configured`, and all 15 public HTTPS routes (including `/join/2AX3-E8ER`, `/api/health`, `/api/ready`) returning HTTP **200** with zero errors or secrets in logs.
 
 - **AI Engine & Backend Upgrades (`followthrough/apps/api/app/`):**
   - `retrieval.py` + `engine.py::candidates()`: implemented 4-channel Reciprocal Rank Fusion (`rank_tasks` / `rank_tasks_for_source` / `rank_tasks_for_query`) blending IDF-weighted asymmetric lexical recall, 21 bilingual Vi↔En concept clusters (`CONCEPT_GROUPS`), best-window char 3-gram cosine similarity, optional OpenAI-compatible dense embeddings (`config.embedding_configured` / `embed_text`), plus same-thread (`thread_id`/`channel_id`) and owner affinity, while strictly enforcing tenant isolation and excluding `unavailable`/`removed` evidence.
