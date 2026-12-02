@@ -1,4 +1,26 @@
-# FOLLOWTHROUGH integrated checkpoint —2026-12-01
+# FOLLOWTHROUGH integrated checkpoint —2026-12-02
+
+## Chặng 1: Hardened showcase, Slack interactive buttons, concurrency & UI truthfulness — 2026-12-02
+Branch `docs/calendar-consent-handoff` (local commits only, not pushed or deployed to VPS yet).
+
+- **Backend hardening & showcase readiness:**
+  - Restricted `PATCH /v1/settings` and `POST /v1/projects` to workspace `admin` (`403 ADMIN_REQUIRED`).
+  - `engine.may_review`: kept `public_trial` strict (members confirm brand-new `CREATE` only), while in `showcase` workspaces members may also review `PATCH`, `LINK_EVIDENCE`, `ASK_CLARIFICATION`, and `PROPOSE_DEPENDENCY` (`COMPLETE`/`CANCEL` remain admin/owner only).
+  - `invites.py`: 30-day invite expiry (`SHOWCASE_INVITE_DAYS`) for `showcase` workspaces, `Workspace` row lock on `join_workspace` to prevent concurrent-join races, and revoking other-device `SessionToken` rows on `POST /v1/session/personal-code`.
+  - `automation.py`, `integration_bridge.py`, `slack_socket.py`: attached Block Kit `Duyệt` (`followthrough_accept`) / `Bỏ qua` (`followthrough_reject`) buttons and optional `Mở Trello` link to Slack result feedback, reduced `showcase` notification cooldown to 5 s, and added `chat_update` on Socket Mode `block_actions` (removing clicked action buttons while preserving URL buttons).
+  - Performance & dates: `worker_concurrency=4` multi-thread `ThreadPoolExecutor` in `worker.py`, batch `tasks_json`/`source_events_json` + `external_links` in `serialize.py`, Postgres migration `0005_indexes` (`tasks`, `proposals`, `outbox`, `evidence`, `dependencies`, `session_tokens`), `GET /v1/integrations` accurate `ASR` `configured` status + `discord`/`google_calendar` capabilities, and `resolve_date` support for `T2..T7`, `EOD`/`chiều nay`, and `DD/MM` year rollover.
+- **Frontend truthfulness & UX fixes:**
+  - Updated `Session.kind` (`showcase`), slowed background poll from 4.5 s to 8 s, fixed `/` metric links (`/tasks?status=blocked`, `/tasks?status=done`) and status filter in `/tasks`, added clickable `Mở trên Trello` / `Google Calendar` links in `TaskDetail`, removed stale `DEMO_FIXTURE` / `ASR chưa cấu hình` copy from team workspaces (`inbox`, `settings`, `meetings`), added Vietnamese `reason_codes`, restricted member edit forms in `settings` and `projects`, and added `"Tạo workspace cho nhóm"` CTA + updated status on `/gioi-thieu`.
+  - Fixed stale test expectations (`test_workflow.py`, `hub.spec.ts`, `workflow-graph.spec.ts`) and added unit/regression tests in `test_slack_showcase.py`, `test_automation.py`, `test_slack_socket_runtime.py`, `test_trial_authority.py`, `test_extraction.py`.
+- **Verification (local Docker Compose + real Postgres 16 + live Slack/Trello/9router):**
+  - Connectors: `python -m pytest -q` → **76 passed**.
+  - Frontend: `npm run typecheck` + `npm run build` → exit **0** (17 routes); Playwright full suite (`npx playwright test` against `http://127.0.0.1:3100`) → **60 passed, 4 skipped** (`LIVE_AI_E2E`-gated specs), **0 failed**.
+  - API & Postgres: `ruff check app tests` → clean; `TEST_DATABASE_URL=... python -m pytest -q` → **201 passed, 0 skipped**, 1 Windows-NTFS POSIX-chmod assertion (`test_calendar_oauth.py`, where Linux `save_tokens` POSIX mode inside `followthrough-api-1` verified `0o600`).
+  - **Live Showcase E2E (`http://127.0.0.1:8100`):** created `showcase` workspace `94266dd2-3963-4424-ba80-34cc4c9fea22` (project `1f224808-7b86-47bf-8049-0b1796a5cad3`), connected Slack team `T0CM7G146CX` (`MoMo_Workspace_Fake`, `#test` `C0CMSBBR23H`, `auto_enroll=True`) and Trello board `6b0e2993614f9e7cde9659f2` (`FOLLOWTHROUGH Test`), issued 30-day invite (`28DS-7X4M`, expires `2027-01-01`), joined as plain member `"Giám khảo Test"`, verified 403 `ADMIN_REQUIRED` on `PATCH /v1/settings` and `POST /v1/projects`, submitted live Vietnamese commitment #1 (`cx/gpt-6-luna`, `14.29s`) → member accepted `CREATE` → synced to Trello card `https://trello.com/c/1CmDrXJ2/2-l%C3%A0m-checklist-showcase-slack-trello`, submitted live Vietnamese deadline change #2 (`12.22s`) → member accepted `PATCH` on the SAME canonical UUID `5ef69edf-51ef-4d2d-995e-0102e799bd23` → updated to `v2`, `due_date=2026-12-08`, `sync_state=synced` on the exact same Trello card (`task_count=1`).
+- **Operational notes / blockers before VPS rollout:**
+  - Trello board `FOLLOWTHROUGH Test` (`https://trello.com/b/Agb4vyX4/followthrough-test`) currently has `visibility='org'`; owner must switch it to **Public** (read-only for visitors) and create a Slack workspace invite link before sharing with judges.
+  - Local Docker Compose stack (specifically `automation`) **must be stopped** before enabling `SLACK_APP_TOKEN` Socket Mode on the VPS so only one Socket Mode consumer runs.
+  - Next executable task: deploy updated `docs/calendar-consent-handoff` to VPS, run Task 6 (`followthrough-set-slack-trello` + `followthrough-showcase`), or proceed to Chặng 2 (pgvector hybrid retrieval + 100–150 case Vietnamese benchmark).
 
 ## No-login team workspaces live on the VPS — 2026-12-02
 Spec `docs/superpowers/specs/2026-12-02-join-code-workspaces-design.md`, plan `docs/superpowers/plans/2026-12-02-join-code-workspaces.md`. Branch `docs/calendar-consent-handoff` (PR #10), local commits only, nothing merged or pushed.

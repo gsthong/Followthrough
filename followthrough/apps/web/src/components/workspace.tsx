@@ -27,7 +27,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         refresh().catch(() => { setError('Đồng bộ đang gián đoạn. Dữ liệu đang hiển thị có thể đã cũ; hãy thử kết nối lại.'); });
       }
-    }, 4500);
+    }, 8000);
     return () => clearInterval(timer);
   }, [session, refresh]);
   const starting = useRef<Promise<boolean> | null>(null);

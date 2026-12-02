@@ -63,10 +63,12 @@ def request(kind="events_api", payload=None):
     )
 
 
-def invoke(bridge, req):
+def invoke(bridge, req, *, web_client=None):
     responses = []
     sdk = SimpleNamespace(send_socket_mode_response=lambda response: responses.append(response))
-    result = handle_request(sdk, req, bridge, response_factory=SimpleNamespace)
+    result = handle_request(
+        sdk, req, bridge, response_factory=SimpleNamespace, web_client=web_client
+    )
     return result, responses
 
 
@@ -153,3 +155,46 @@ def test_interaction_action_guard_and_modal_never_queues_without_confirmation():
     payload.update(type="view_submission", view={"private_metadata": "forged"})
     assert invoke(bridge, request("interactive", payload))[0]
     assert not bridge.jobs
+
+
+def test_block_actions_updates_slack_message_and_survives_update_error():
+    bridge = Bridge()
+    updates = []
+
+    class FakeWeb:
+        def chat_update(self, **kwargs):
+            updates.append(kwargs)
+
+    payload = {
+        "type": "block_actions",
+        "team": {"id": "T1"},
+        "channel": {"id": "C1"},
+        "user": {"id": "U1"},
+        "message": {
+            "ts": "1795755600.000099",
+            "blocks": [
+                {"type": "section", "text": {"type": "plain_text", "text": "old"}},
+                {
+                    "type": "actions",
+                    "elements": [
+                        {"type": "button", "text": {"type": "plain_text", "text": "Nguồn"}, "url": "https://slack.com/x"},
+                        {"type": "button", "action_id": "followthrough_accept", "value": "{}"},
+                    ],
+                },
+            ],
+        },
+        "actions": [{"action_id": "followthrough_accept", "value": "{}"}],
+    }
+    ok, responses = invoke(bridge, request("interactive", payload), web_client=FakeWeb())
+    assert ok and len(responses) == 1 and len(updates) == 1
+    assert updates[0]["channel"] == "C1" and updates[0]["ts"] == "1795755600.000099"
+    assert updates[0]["text"] == "Mapped action result"
+    assert len(updates[0]["blocks"]) == 2 and len(updates[0]["blocks"][1]["elements"]) == 1
+    assert updates[0]["blocks"][1]["elements"][0]["url"] == "https://slack.com/x"
+
+    class FailingWeb:
+        def chat_update(self, **kwargs):
+            raise RuntimeError("slack chat.update failed")
+
+    ok2, responses2 = invoke(bridge, request("interactive", payload), web_client=FailingWeb())
+    assert ok2 and len(responses2) == 1

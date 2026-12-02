@@ -249,11 +249,19 @@ OPEN_REVIEW_KINDS = {"public_trial", "showcase"}
 
 def may_review(db, workspace, person, proposal):
     """Admins review everything; owners review changes to their task; in an open-review
-    workspace (no-login team, Slack showcase) any member may confirm a new task."""
+    workspace (no-login team, Slack showcase) any member may confirm a new task;
+    in a Slack showcase any member may also review non-destructive updates."""
     if person.role == "admin":
         return True
     if proposal.operation == "CREATE" and not proposal.target_id:
         return workspace.kind in OPEN_REVIEW_KINDS
+    if workspace.kind == "showcase" and proposal.operation in {
+        "PATCH",
+        "LINK_EVIDENCE",
+        "ASK_CLARIFICATION",
+        "PROPOSE_DEPENDENCY",
+    }:
+        return True
     if not proposal.target_id:
         return False
     return scoped(db, Task, proposal.target_id, workspace.id).owner_id == person.id

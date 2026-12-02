@@ -11,14 +11,15 @@ from datetime import UTC, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.auth import current, new_session, session_payload
-from app.db import Person, Project, Workspace, WorkspaceInvite, get_db, now
+from app.db import Person, Project, SessionToken, Workspace, WorkspaceInvite, get_db, now
 
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
 INVITE_DAYS = 7
+SHOWCASE_INVITE_DAYS = 30
 SESSION_HOURS = 168
 MAX_PEOPLE = 30
 
@@ -67,12 +68,13 @@ def issue_invite(db, workspace: Workspace, person: Person) -> tuple[WorkspaceInv
     ):
         active.revoked_at = stamp
     code = new_code()
+    days = SHOWCASE_INVITE_DAYS if workspace.kind == "showcase" else INVITE_DAYS
     invite = WorkspaceInvite(
         workspace_id=workspace.id,
         code_hash=code_hash(code),
         code_display=format_code(code),
         created_by_person_id=person.id,
-        expires_at=stamp + timedelta(days=INVITE_DAYS),
+        expires_at=stamp + timedelta(days=days),
     )
     db.add(invite)
     db.flush()
@@ -143,7 +145,11 @@ def join_workspace(db, raw_code: str, display_name: str) -> dict:
     if invite is None:
         raise HTTPException(404, "INVITE_INVALID")
     name = clean_name(display_name)
-    workspace = db.get(Workspace, invite.workspace_id)
+    workspace = db.scalar(
+        select(Workspace).where(Workspace.id == invite.workspace_id).with_for_update()
+    )
+    if workspace is None:
+        raise HTTPException(404, "INVITE_INVALID")
     people = db.scalars(select(Person).where(Person.workspace_id == workspace.id)).all()
     if any(person.display_name.casefold() == name.casefold() for person in people):
         raise HTTPException(409, "NAME_TAKEN")
@@ -237,5 +243,12 @@ def rotate_invite(context=Depends(current), db=Depends(get_db)):
 def new_personal_code(context=Depends(current), db=Depends(get_db)):
     require_invitable(context)
     code = issue_personal_code(db, context["person"])
+    # Invalidate sessions on other devices when rotating a personal code; keep caller's session active.
+    db.execute(
+        delete(SessionToken).where(
+            SessionToken.person_id == context["person"].id,
+            SessionToken.token_hash != context["session"].token_hash,
+        )
+    )
     db.commit()
     return {"personal_code": code}

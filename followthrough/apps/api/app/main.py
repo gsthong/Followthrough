@@ -62,9 +62,10 @@ from app.serialize import (
     evidence_json,
     job_json,
     proposal_json,
-    source_event_json,
+    source_events_json,
     task_detail,
     task_json,
+    tasks_json,
     workspace_json,
 )
 from app.team_brief import router as team_brief_router
@@ -369,6 +370,8 @@ def projects(context=Depends(current), db=Depends(get_db)):
 
 @app.post("/v1/projects", status_code=201)
 def project_create(body: ProjectCreate, context=Depends(current), db=Depends(get_db)):
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
     existing = db.scalar(
         select(Project).where(
             Project.workspace_id == context["workspace"].id,
@@ -451,10 +454,9 @@ def tasks(
     if search:
         query = query.where(Task.title.ilike("%" + search[:100] + "%"))
     return {
-        "items": [
-            task_json(db, task)
-            for task in db.scalars(query.order_by(Task.updated_at.desc()).limit(200))
-        ]
+        "items": tasks_json(
+            db, db.scalars(query.order_by(Task.updated_at.desc()).limit(200)).all()
+        )
     }
 
 
@@ -514,10 +516,11 @@ def brief(context=Depends(current), db=Depends(get_db)):
             Proposal.workspace_id == context["workspace"].id, Proposal.status == "pending"
         )
     ).all()
+    serialized = tasks_json(db, rows)
     return {
-        "due_today": [task_json(db, t) for t in rows if t.due_date == today],
-        "overdue": [task_json(db, t) for t in rows if t.due_date and t.due_date < today],
-        "waiting": [task_json(db, t) for t in rows if t.status == "blocked"],
+        "due_today": [t for t in serialized if t["due_date"] == today],
+        "overdue": [t for t in serialized if t["due_date"] and t["due_date"] < today],
+        "waiting": [t for t in serialized if t["status"] == "blocked"],
         "needs_review": len(pending),
         "summary": f"Có {len(rows)} công việc đang mở và {len(pending)} đề xuất cần xem xét. Không dùng số liệu tiết kiệm thời gian giả định.",
     }
@@ -525,6 +528,7 @@ def brief(context=Depends(current), db=Depends(get_db)):
 
 @app.get("/v1/integrations")
 def integrations(context=Depends(current), db=Depends(get_db)):
+    from app.audio import ASRConfig
     from app.db import IntegrationConnection
 
     rows = db.scalars(
@@ -532,8 +536,28 @@ def integrations(context=Depends(current), db=Depends(get_db)):
             IntegrationConnection.workspace_id == context["workspace"].id
         )
     ).all()
+    asr_configured = False
+    try:
+        ASRConfig.from_environment().validate()
+        asr_configured = True
+    except HTTPException:
+        asr_configured = False
     items = []
     for provider in ("slack", "discord", "telegram", "trello", "google_calendar", "asr"):
+        if provider == "asr":
+            items.append(
+                {
+                    "provider": "asr",
+                    "status": "configured" if asr_configured else "setup_required",
+                    "capabilities": ["transcribe"] if asr_configured else [],
+                    "message": (
+                        "Đã cấu hình dịch vụ phiên âm phía máy chủ; trạng thái thực tế chỉ được xác nhận khi xử lý âm thanh thành công."
+                        if asr_configured
+                        else "Chưa cấu hình dịch vụ phiên âm phía máy chủ; biên bản văn bản vẫn dùng được."
+                    ),
+                }
+            )
+            continue
         row = next((connection for connection in rows if connection.provider == provider), None)
         status = row.status if row else "setup_required"
         capabilities = []
@@ -542,10 +566,10 @@ def integrations(context=Depends(current), db=Depends(get_db)):
                 ["read_events", "message_shortcut", "send_notification"]
                 if provider == "slack"
                 else ["read_events", "send_notification"]
-                if provider == "telegram"
+                if provider in {"telegram", "discord"}
                 else ["read_status"]
             )
-            if provider == "trello" and row.config.get("write_authorized"):
+            if provider in {"trello", "google_calendar"} and row.config.get("write_authorized"):
                 capabilities.append("write_task")
         team_name = row.config.get("team_name") if row and isinstance(row.config, dict) else None
         items.append(
@@ -603,7 +627,8 @@ def sources_list(
     rows = db.scalars(
         query.order_by(SourceEvent.occurred_at.asc(), SourceEvent.received_at.asc()).limit(100)
     ).all()
-    return {"items": [source_event_json(db, row) for row in rows if not row.data.get("removed")]}
+    visible = [row for row in rows if not row.data.get("removed")]
+    return {"items": source_events_json(db, visible)}
 
 
 @app.post("/v1/jobs/{job_id}/retry")
@@ -882,6 +907,8 @@ def calendar_ics(project_id: str | None = None, context=Depends(current), db=Dep
 
 @app.patch("/v1/settings")
 def settings_update(body: SettingsInput, context=Depends(current), db=Depends(get_db)):
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
     context["workspace"].automation_policy = body.automation_policy
     db.commit()
     return workspace_json(context["workspace"])

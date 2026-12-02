@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://127.0.0.1:3100", "http://localhost:3100"]
     fixtures_path: Path = ROOT / "fixtures" / "scenarios.json"
     worker_poll_seconds: float = 1
+    worker_concurrency: int = Field(default=4, ge=1, le=8)
     job_max_attempts: int = 3
     rate_limit_per_minute: int = 60
     demo_sessions_per_minute: int = Field(default=10, ge=1, le=100)

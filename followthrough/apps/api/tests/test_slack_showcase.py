@@ -237,3 +237,98 @@ def test_operator_creates_showcase_and_only_showcase_may_auto_enroll(operator_cl
     )
     assert response.status_code == 422
     assert response.json()["detail"] == "AUTO_ENROLL_SHOWCASE_ONLY"
+
+
+def test_showcase_member_may_review_patch_not_cancel_and_invite_lasts_30_days(showcase, monkeypatch):
+    from datetime import timedelta
+
+    from app.db import Evidence, SourceEvent, Task, now
+    from app.invites import aware, issue_invite
+
+    factory, ids = showcase
+    monkeypatch.setattr("app.integration_bridge.slack_get", slack_user("Minh"))
+    bridge = SlackBridge()
+    context = asyncio.run(bridge.slack_context(TEAM, CHANNEL, STRANGER))
+    with factory() as db:
+        admin = db.scalar(select(Person).where(Person.workspace_id == ids["workspace"], Person.role == "admin"))
+        ws = db.get(Workspace, ids["workspace"])
+        invite, _ = issue_invite(db, ws, admin)
+        assert aware(invite.expires_at) > now() + timedelta(days=29)
+        source = SourceEvent(
+            workspace_id=ids["workspace"],
+            project_id=ids["project"],
+            provider="slack",
+            external_event_id="ev-patch",
+            source_object_id="C:1",
+            revision="1",
+            actor_id=admin.id,
+            occurred_at=now(),
+            timezone="Asia/Ho_Chi_Minh",
+            text="Dời hạn sang 08/12 nhé",
+            content_hash="x",
+            data={},
+        )
+        db.add(source)
+        db.flush()
+        ev = Evidence(
+            workspace_id=ids["workspace"],
+            source_event_id=source.id,
+            quote=source.text,
+            char_start=0,
+            char_end=len(source.text),
+        )
+        db.add(ev)
+        task = Task(
+            workspace_id=ids["workspace"],
+            project_id=ids["project"],
+            title="Việc của Lan",
+            owner_id=admin.id,
+        )
+        db.add(task)
+        db.flush()
+        patch_prop = Proposal(
+            workspace_id=ids["workspace"],
+            project_id=ids["project"],
+            operation="PATCH",
+            target_id=task.id,
+            expected_version=1,
+            patch={"due_date": "2026-12-08"},
+            evidence_ids=[ev.id],
+            title="Việc của Lan",
+            reason_codes=["MODEL_PROPOSAL"],
+            uncertainties=[],
+        )
+        cancel_prop = Proposal(
+            workspace_id=ids["workspace"],
+            project_id=ids["project"],
+            operation="CANCEL",
+            target_id=task.id,
+            expected_version=2,
+            patch={"status": "cancelled"},
+            evidence_ids=[ev.id],
+            title="Việc của Lan",
+            reason_codes=["DESTRUCTIVE"],
+            uncertainties=[],
+        )
+        db.add_all([patch_prop, cancel_prop])
+        db.commit()
+        patch_id, cancel_id, task_id = patch_prop.id, cancel_prop.id, task.id
+    res = asyncio.run(
+        bridge.slack_action(
+            context,
+            "followthrough_accept",
+            json.dumps({"proposal_id": patch_id, "expected_version": 1}),
+        )
+    )
+    assert res["status"] == "accepted" and res["task_id"] == task_id
+    with factory() as db:
+        assert db.get(Task, task_id).due_date == "2026-12-08"
+    with pytest.raises(HTTPException) as denied:
+        asyncio.run(
+            bridge.slack_action(
+                context,
+                "followthrough_accept",
+                json.dumps({"proposal_id": cancel_id, "expected_version": 2}),
+            )
+        )
+    assert denied.value.status_code == 403 and denied.value.detail == "REVIEW_AUTHORITY_REQUIRED"

@@ -68,7 +68,7 @@ def resolve_date(raw, occurred_at, timezone):
     cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", normalized)
     if cleaned in {"mai", "ngày mai", "tomorrow"}:
         return (anchor + timedelta(days=1)).isoformat(), []
-    if cleaned in {"hôm nay", "today", "trong ngày hôm nay"}:
+    if cleaned in {"hôm nay", "today", "trong ngày hôm nay", "chiều nay", "tối nay", "cuối ngày", "cuối ngày hôm nay", "eod"}:
         return anchor.isoformat(), []
     if cleaned in {"ngày mốt", "ngày kia", "mốt", "kia"} or normalized in {"ngày mốt", "ngày kia"}:
         return (anchor + timedelta(days=2)).isoformat(), []
@@ -80,7 +80,7 @@ def resolve_date(raw, occurred_at, timezone):
         if 1 <= days <= 60:
             return (anchor + timedelta(days=days)).isoformat(), []
     weekday_match = re.fullmatch(
-        r"(?:thứ\s*(hai|2|ba|3|tư|4|năm|5|sáu|6|bảy|7)|(chủ nhật|cn))(?:\s+(?:tuần này|này|tới|tuần tới|tuần sau))?",
+        r"(?:(?:thứ\s*|t)(hai|2|ba|3|tư|4|năm|5|sáu|6|bảy|7)|(chủ nhật|cn))(?:\s+(?:tuần này|này|tới|tuần tới|tuần sau))?",
         cleaned,
     )
     if weekday_match:
@@ -99,7 +99,11 @@ def resolve_date(raw, occurred_at, timezone):
     if match:
         day, month, year = match.groups()
         try:
-            return date(int(year or anchor.year), int(month), int(day)).isoformat(), []
+            resolved_year = int(year) if year else anchor.year
+            candidate = date(resolved_year, int(month), int(day))
+            if year is None and (anchor - candidate).days > 180:
+                candidate = date(anchor.year + 1, int(month), int(day))
+            return candidate.isoformat(), []
         except ValueError:
             pass
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cleaned):

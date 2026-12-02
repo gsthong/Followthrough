@@ -173,3 +173,32 @@ def test_team_admin_cannot_mint_sessions_for_members(factory, client):
         headers=bearer(admin["token"]),
     )
     assert minted.status_code == 403
+
+
+def test_member_cannot_change_settings_or_create_project(factory, client):
+    _, member = team(factory)
+    denied_settings = client.patch(
+        "/v1/settings",
+        json={"automation_policy": "proactive"},
+        headers=bearer(member["token"]),
+    )
+    assert denied_settings.status_code == 403
+    assert denied_settings.json()["error"]["code"] == "ADMIN_REQUIRED"
+    denied_project = client.post(
+        "/v1/projects",
+        json={"name": "Dự án trái phép"},
+        headers=bearer(member["token"]),
+    )
+    assert denied_project.status_code == 403
+    assert denied_project.json()["error"]["code"] == "ADMIN_REQUIRED"
+
+
+def test_rotating_personal_code_revokes_other_device_sessions(factory, client):
+    admin, _ = team(factory)
+    device2 = client.post("/v1/rejoin", json={"personal_code": admin["personal_code"]})
+    assert device2.status_code == 201
+    token2 = device2.json()["token"]
+    rotated = client.post("/v1/session/personal-code", headers=bearer(admin["token"]))
+    assert rotated.status_code == 201
+    assert client.get("/v1/session", headers=bearer(admin["token"])).status_code == 200
+    assert client.get("/v1/session", headers=bearer(token2)).status_code == 401

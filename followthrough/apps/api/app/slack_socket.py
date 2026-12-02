@@ -31,7 +31,40 @@ async def _context(bridge, team, channel, user):
     return {**ctx, "team_id": team, "channel_id": channel, "user_id": user}
 
 
-async def dispatch(bridge, request):
+async def _update_slack_message(web_client, payload, result):
+    if web_client is None:
+        return
+    channel_id = (payload.get("channel") or {}).get("id") or (payload.get("container") or {}).get(
+        "channel_id"
+    )
+    message = payload.get("message") or {}
+    message_ts = message.get("ts") or (payload.get("container") or {}).get("message_ts")
+    if not isinstance(channel_id, str) or not channel_id or not isinstance(message_ts, str) or not message_ts:
+        return
+    url_buttons = []
+    for block in message.get("blocks") or []:
+        if isinstance(block, dict) and block.get("type") == "actions":
+            for el in block.get("elements") or []:
+                if isinstance(el, dict) and el.get("url") and not el.get("action_id"):
+                    url_buttons.append(el)
+    text = str(result.get("text") or "Đã ghi nhận thao tác.")[:3000]
+    blocks = [{"type": "section", "text": {"type": "plain_text", "text": text}}]
+    if url_buttons:
+        blocks.append({"type": "actions", "elements": url_buttons[:5]})
+    try:
+        await asyncio.to_thread(
+            web_client.chat_update,
+            channel=channel_id,
+            ts=message_ts,
+            text=text,
+            blocks=blocks,
+        )
+    except Exception:
+        # Never block Socket Mode ACK or leak SDK payloads if chat_update fails.
+        return
+
+
+async def dispatch(bridge, request, *, web_client=None):
     payload = request.payload
     if not isinstance(payload, dict):
         raise InvalidEnvelope("SLACK_INVALID_PAYLOAD")
@@ -141,17 +174,19 @@ async def dispatch(bridge, request):
         value = action.get("value", "")
         if not isinstance(value, str) or len(value) > 2000:
             raise InvalidEnvelope("SLACK_INVALID_ACTION")
-        return await bridge.slack_action(ctx, action["action_id"], value)
+        result = await bridge.slack_action(ctx, action["action_id"], value)
+        await _update_slack_message(web_client, payload, result)
+        return result
     return None
 
 
-def handle_request(client, request, bridge, *, response_factory=None):
+def handle_request(client, request, bridge, *, response_factory=None, web_client=None):
     """SDK listener runs on its worker thread, not an existing asyncio event loop."""
     if not getattr(request, "envelope_id", None):
         return False
 
     async def bounded():
-        return await asyncio.wait_for(dispatch(bridge, request), timeout=2.5)
+        return await asyncio.wait_for(dispatch(bridge, request, web_client=web_client), timeout=2.5)
 
     try:
         payload = asyncio.run(bounded())
@@ -186,7 +221,7 @@ def run(app_token, bot_token, bridge):
         app_token=app_token, web_client=WebClient(token=bot_token, logger=logger), logger=logger
     )
     client.socket_mode_request_listeners.append(
-        lambda sdk, request: handle_request(sdk, request, bridge)
+        lambda sdk, request: handle_request(sdk, request, bridge, web_client=client.web_client)
     )
     try:
         client.connect()

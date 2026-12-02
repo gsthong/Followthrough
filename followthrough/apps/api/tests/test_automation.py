@@ -235,3 +235,121 @@ def test_slack_notify_requires_optin_and_enabled_route(store, monkeypatch):
         route.enabled = False
         db.commit()
     assert asyncio.run(automation.run_once(factory, lambda: STAMP))["notifications"] == 0
+
+
+def test_slack_feedback_attaches_approval_buttons_and_showcase_cooldown(store, monkeypatch):
+    import json as pyjson
+
+    from app.db import Proposal
+
+    factory, session = store
+    connection_id = connection(factory, session, "slack", {"notify_results": True})
+    with factory() as db:
+        ws = db.get(Workspace, session["workspace"]["id"])
+        ws.kind = "showcase"
+        prop = Proposal(
+            workspace_id=ws.id,
+            project_id=session["project"]["id"],
+            operation="CREATE",
+            title="Việc bí mật không echo",
+            patch={"title": "Việc bí mật không echo"},
+            evidence_ids=[],
+            status="pending",
+        )
+        source = SourceEvent(
+            workspace_id=ws.id,
+            project_id=session["project"]["id"],
+            provider="slack",
+            external_event_id=uid(),
+            source_object_id="CTEST123:1795755600.000010",
+            revision="1",
+            text="private raw text must not echo",
+            occurred_at=STAMP,
+            timezone="Asia/Ho_Chi_Minh",
+            content_hash="synthetic",
+            channel_id="CTEST123",
+            data={"slack_team_id": "TTEST123"},
+        )
+        db.add_all([prop, source])
+        db.flush()
+        job1 = Job(
+            workspace_id=ws.id,
+            source_event_id=source.id,
+            state="succeeded",
+            result={"task_ids": [], "proposal_ids": [prop.id]},
+        )
+        source2 = SourceEvent(
+            workspace_id=ws.id,
+            project_id=session["project"]["id"],
+            provider="slack",
+            external_event_id=uid(),
+            source_object_id="CTEST123:1795755600.000020",
+            revision="1",
+            text="private raw text 2",
+            occurred_at=STAMP,
+            timezone="Asia/Ho_Chi_Minh",
+            content_hash="synthetic2",
+            channel_id="CTEST123",
+            data={"slack_team_id": "TTEST123"},
+        )
+        db.add(source2)
+        db.flush()
+        job2 = Job(
+            workspace_id=ws.id,
+            source_event_id=source2.id,
+            state="succeeded",
+            result={"task_ids": [], "proposal_ids": [prop.id]},
+        )
+        db.add_all(
+            [
+                job1,
+                job2,
+                ChannelRoute(
+                    workspace_id=ws.id,
+                    project_id=session["project"]["id"],
+                    provider="slack",
+                    external_workspace_id="TTEST123",
+                    channel_id="CTEST123",
+                    enabled=True,
+                ),
+            ]
+        )
+        db.commit()
+        prop_id = prop.id
+
+    sent_payloads = []
+
+    class FakeSlack:
+        async def call(self, method, payload):
+            if method == "chat.getPermalink":
+                return {
+                    "ok": True,
+                    "permalink": "https://synthetic.slack.com/archives/CTEST123/p1795755600000010",
+                }
+            sent_payloads.append(payload)
+            return {"ok": True}
+
+    monkeypatch.setattr(automation, "slack_client", FakeSlack)
+    assert asyncio.run(automation.run_once(factory, lambda: STAMP))["notifications"] == 1
+    elements = sent_payloads[0]["blocks"][1]["elements"]
+    assert elements[0]["url"].startswith("https://synthetic.slack.com/")
+    assert [el.get("action_id") for el in elements[1:]] == [
+        "followthrough_accept",
+        "followthrough_reject",
+    ]
+    assert pyjson.loads(elements[1]["value"])["proposal_id"] == prop_id
+    assert "private raw text" not in str(sent_payloads[0])
+    # Within 5s cooldown -> 0; at +6s -> 1 (showcase uses 5s instead of 60s).
+    assert (
+        asyncio.run(automation.run_once(factory, lambda: STAMP + timedelta(seconds=3)))[
+            "notifications"
+        ]
+        == 0
+    )
+    assert (
+        asyncio.run(automation.run_once(factory, lambda: STAMP + timedelta(seconds=6)))[
+            "notifications"
+        ]
+        == 1
+    )
+    assert connection_id

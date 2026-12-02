@@ -679,5 +679,18 @@ class SlackBridge:
                 db.commit()
                 return result
 
-        await asyncio.to_thread(review)
+        result = await asyncio.to_thread(review)
+        if action_id == "followthrough_accept" and isinstance(result, Task):
+            return {
+                "status": "accepted",
+                "task_id": result.id,
+                "version": result.version,
+                "text": f"Đã duyệt đề xuất. Công việc {result.id[:8]} (v{result.version}) đã lưu và xếp hàng đồng bộ.",
+            }
+        if action_id == "followthrough_reject":
+            return {
+                "status": "rejected",
+                "task_id": None,
+                "text": "Đã bỏ qua đề xuất; không tạo thay đổi mới.",
+            }
         return {"text": "Đã ghi nhận thao tác trên đề xuất trong không gian hiện tại."}

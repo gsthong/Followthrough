@@ -1,21 +1,26 @@
 """Public projections, always tenant-scoped by callers."""
 
-from sqlalchemy import select
+from collections import defaultdict
 
-from app.db import Dependency, Evidence, Job, Person, SourceEvent, TaskEvent, TaskEvidence
+from sqlalchemy import func, select
+
+from app.db import (
+    Dependency,
+    Evidence,
+    ExternalMapping,
+    Job,
+    Person,
+    SourceEvent,
+    TaskEvent,
+    TaskEvidence,
+)
 
 
 def workspace_json(workspace):
     return {k: getattr(workspace, k) for k in ("id", "name", "timezone", "automation_policy")}
 
 
-def task_json(db, task):
-    owner = db.get(Person, task.owner_id) if task.owner_id else None
-    events = db.scalars(
-        select(TaskEvent).where(
-            TaskEvent.task_id == task.id, TaskEvent.workspace_id == task.workspace_id
-        )
-    ).all()
+def _format_task(task, owner, events, evidence_count, blocking_task_ids):
     deadline_changes = sum(
         1
         for ev in events
@@ -23,17 +28,6 @@ def task_json(db, task):
         and isinstance(ev.patch, dict)
         and "due_date" in ev.patch
     )
-    evidence_count = len(
-        db.scalars(select(TaskEvidence.evidence_id).where(TaskEvidence.task_id == task.id)).all()
-    )
-    blocking_task_ids = [
-        d.from_task_id
-        for d in db.scalars(
-            select(Dependency).where(
-                Dependency.workspace_id == task.workspace_id, Dependency.to_task_id == task.id
-            )
-        ).all()
-    ]
     drift_reasons = []
     if task.status not in {"done", "cancelled"}:
         if deadline_changes >= 2:
@@ -85,6 +79,62 @@ def task_json(db, task):
     }
 
 
+def tasks_json(db, tasks):
+    tasks = list(tasks)
+    if not tasks:
+        return []
+    task_ids = [task.id for task in tasks]
+    workspace_ids = {task.workspace_id for task in tasks}
+    owner_ids = {task.owner_id for task in tasks if task.owner_id}
+    people = (
+        {
+            p.id: p
+            for p in db.scalars(
+                select(Person).where(Person.id.in_(owner_ids), Person.workspace_id.in_(workspace_ids))
+            )
+        }
+        if owner_ids
+        else {}
+    )
+    events_by_task = defaultdict(list)
+    for ev in db.scalars(
+        select(TaskEvent).where(
+            TaskEvent.task_id.in_(task_ids), TaskEvent.workspace_id.in_(workspace_ids)
+        )
+    ):
+        events_by_task[ev.task_id].append(ev)
+    evidence_counts = {
+        task_id: count
+        for task_id, count in db.execute(
+            select(TaskEvidence.task_id, func.count(TaskEvidence.evidence_id))
+            .where(TaskEvidence.task_id.in_(task_ids))
+            .group_by(TaskEvidence.task_id)
+        )
+    }
+    blocking_by_task = defaultdict(list)
+    for dep in db.scalars(
+        select(Dependency).where(
+            Dependency.workspace_id.in_(workspace_ids), Dependency.to_task_id.in_(task_ids)
+        )
+    ):
+        if dep.workspace_id == next((t.workspace_id for t in tasks if t.id == dep.to_task_id), None):
+            blocking_by_task[dep.to_task_id].append(dep.from_task_id)
+    return [
+        _format_task(
+            task,
+            people.get(task.owner_id) if task.owner_id else None,
+            events_by_task[task.id],
+            evidence_counts.get(task.id, 0),
+            blocking_by_task[task.id],
+        )
+        for task in tasks
+    ]
+
+
+def task_json(db, task):
+    return tasks_json(db, [task])[0]
+
+
 def evidence_json(db, evidence):
     source = db.get(SourceEvent, evidence.source_event_id)
     return {
@@ -112,6 +162,11 @@ def task_detail(db, task):
     dependencies = db.scalars(
         select(Dependency).where(
             Dependency.workspace_id == task.workspace_id, Dependency.from_task_id == task.id
+        )
+    ).all()
+    mappings = db.scalars(
+        select(ExternalMapping).where(
+            ExternalMapping.workspace_id == task.workspace_id, ExternalMapping.task_id == task.id
         )
     ).all()
     return task_json(db, task) | {
@@ -142,6 +197,14 @@ def task_detail(db, task):
                 "state": d.state,
             }
             for d in dependencies
+        ],
+        "external_links": [
+            {
+                "provider": m.provider,
+                "external_url": m.external_url,
+                "last_synced_version": m.last_synced_version,
+            }
+            for m in mappings
         ],
     }
 
@@ -179,20 +242,7 @@ def job_json(job):
     return {k: getattr(job, k) for k in ("id", "state", "attempts", "error", "result")}
 
 
-def source_event_json(db, source: SourceEvent):
-    actor = db.get(Person, source.actor_id) if source.actor_id else None
-    job = db.scalar(
-        select(Job).where(Job.source_event_id == source.id, Job.workspace_id == source.workspace_id)
-    )
-    evidences = db.scalars(
-        select(Evidence)
-        .where(
-            Evidence.source_event_id == source.id,
-            Evidence.workspace_id == source.workspace_id,
-            Evidence.unavailable.is_(False),
-        )
-        .order_by(Evidence.char_start)
-    ).all()
+def _format_source_event(source: SourceEvent, actor, job, evidences):
     return {
         "id": source.id,
         "project_id": source.project_id,
@@ -218,3 +268,54 @@ def source_event_json(db, source: SourceEvent):
             for e in evidences
         ],
     }
+
+
+def source_events_json(db, sources):
+    sources = list(sources)
+    if not sources:
+        return []
+    source_ids = [s.id for s in sources]
+    workspace_ids = {s.workspace_id for s in sources}
+    actor_ids = {s.actor_id for s in sources if s.actor_id}
+    people = (
+        {
+            p.id: p
+            for p in db.scalars(
+                select(Person).where(Person.id.in_(actor_ids), Person.workspace_id.in_(workspace_ids))
+            )
+        }
+        if actor_ids
+        else {}
+    )
+    jobs = {
+        j.source_event_id: j
+        for j in db.scalars(
+            select(Job).where(
+                Job.source_event_id.in_(source_ids), Job.workspace_id.in_(workspace_ids)
+            )
+        )
+    }
+    evidences_by_source = defaultdict(list)
+    for ev in db.scalars(
+        select(Evidence)
+        .where(
+            Evidence.source_event_id.in_(source_ids),
+            Evidence.workspace_id.in_(workspace_ids),
+            Evidence.unavailable.is_(False),
+        )
+        .order_by(Evidence.char_start)
+    ):
+        evidences_by_source[ev.source_event_id].append(ev)
+    return [
+        _format_source_event(
+            source,
+            people.get(source.actor_id) if source.actor_id else None,
+            jobs.get(source.id),
+            evidences_by_source[source.id],
+        )
+        for source in sources
+    ]
+
+
+def source_event_json(db, source: SourceEvent):
+    return source_events_json(db, [source])[0]

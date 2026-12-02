@@ -48,8 +48,20 @@ def migrate():
                     "CREATE UNIQUE INDEX IF NOT EXISTS uq_people_personal_code_hash ON people(personal_code_hash)"
                 )
             connection.execute(insert(versions).values(version="0004_invites"))
+        if "0005_indexes" not in applied:
+            if connection.dialect.name == "postgresql":
+                for sql in (
+                    "CREATE INDEX IF NOT EXISTS ix_tasks_ws_proj_updated ON tasks(workspace_id, project_id, updated_at DESC)",
+                    "CREATE INDEX IF NOT EXISTS ix_proposals_ws_status ON proposals(workspace_id, status)",
+                    "CREATE INDEX IF NOT EXISTS ix_outbox_poll ON outbox(workspace_id, provider, destination, state, next_run)",
+                    "CREATE INDEX IF NOT EXISTS ix_evidence_source ON evidence(source_event_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_dependencies_to_task ON dependencies(workspace_id, to_task_id)",
+                    "CREATE INDEX IF NOT EXISTS ix_session_tokens_expires ON session_tokens(expires_at)",
+                ):
+                    connection.exec_driver_sql(sql)
+            connection.execute(insert(versions).values(version="0005_indexes"))
     print(
-        "Migrations0001_initial/0002_integrations/0003_resource_binding/0004_invites applied/verified"
+        "Migrations0001_initial/0002_integrations/0003_resource_binding/0004_invites/0005_indexes applied/verified"
     )
 
 

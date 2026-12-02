@@ -55,15 +55,15 @@ const situations = [
 const status = [
   {
     tone: 'mint', label: 'Đã chạy thật', note: 'Đã kiểm tra trên máy chủ và mô hình AI thật',
-    items: ['Lưu công việc, lịch sử, phiên bản và hoàn tác trên PostgreSQL', 'Trích xuất cam kết bằng mô hình AI thật, bản chạy máy và bản cloud', 'Sửa yêu cầu “BCD” thành “TEF” vẫn giữ đúng một công việc (một ca thử cụ thể)', 'Phiên âm file ghi âm bằng CPU, không cần GPU (đã thử với file tiếng Anh công khai)', 'Xuất biên bản họp, bàn giao dự án và lịch .ics'],
+    items: ['Workspace nhóm không cần đăng nhập với mã mời và mã cá nhân', 'Lưu công việc, lịch sử, phiên bản và hoàn tác trên PostgreSQL', 'Trích xuất cam kết và Trợ lý Q&A bằng mô hình AI trực tiếp', 'Sửa yêu cầu “BCD” thành “TEF” vẫn giữ đúng một công việc (một ca thử cụ thể)', 'Phiên âm file ghi âm (ASR) để kiểm tra trước khi tạo việc', 'Xuất biên bản họp, bàn giao dự án và lịch .ics'],
   },
   {
-    tone: 'indigo', label: 'Đã làm xong, chờ kết nối', note: 'Đã có code và kiểm thử giả lập, cần token thật để bật',
-    items: ['Slack (Socket Mode và sự kiện có chữ ký)', 'Discord bot chính thức', 'Telegram bot chính thức', 'Đồng bộ thẻ Trello'],
+    tone: 'indigo', label: 'Kết nối ngoài theo cấu hình', note: 'Hoạt động khi gắn token không gian được cấp quyền',
+    items: ['Slack (Socket Mode, tự động nhận thành viên Showcase và nút Duyệt)', 'Đồng bộ thẻ Trello (tạo/cập nhật cùng một thẻ và kéo trạng thái Done)', 'Google Calendar (OAuth và outbox độc lập theo từng đích)', 'Discord bot và Telegram bot (đã kiểm thử cục bộ)'],
   },
   {
     tone: 'neutral', label: 'Chưa có', note: 'Không quảng cáo những gì chưa làm',
-    items: ['Bot tự vào Google Meet', 'Đồng bộ Google Calendar, Jira, Notion', 'Nhận diện ai đang nói trong file ghi âm', 'Số liệu đo độ chính xác trên diện rộng'],
+    items: ['Bot tự vào Google Meet', 'Đồng bộ Jira, Linear, Notion', 'Nhận diện ai đang nói trong file ghi âm', 'Số liệu đo độ chính xác trên diện rộng'],
   },
 ];
 
@@ -90,7 +90,7 @@ export default function Landing() {
           <span className="eyebrow">TỪ HỘI THOẠI ĐẾN THỰC THI</span>
           <h1>Đã chốt trong họp, đã hứa trên chat.<br/><em>Đừng để việc trôi đi.</em></h1>
           <p className="lp-lead">FOLLOWTHROUGH đọc biên bản họp và tin nhắn nhóm, ghi lại ai nhận việc gì, hạn khi nào, kèm đúng câu nói làm bằng chứng. Khi cuộc trò chuyện thay đổi, chính công việc đó được cập nhật, không sinh bản sao.</p>
-          <div className="lp-actions">{cta('Mở không gian dùng thử')}<a className="button secondary lp-cta" href="#vong-doi">Xem một việc qua 5 lần thay đổi</a></div>
+          <div className="lp-actions"><Link className="button primary lp-cta" href="/">Tạo workspace cho nhóm<Icon name="arrow" size={18}/></Link>{cta('Mở không gian dùng thử')}<a className="button secondary lp-cta" href="#vong-doi">Xem một việc qua 5 lần thay đổi</a></div>
           {failed && <p className="lp-error" role="alert">Chưa mở được không gian dùng thử. Máy chủ có thể đang tạm nghỉ, hãy thử lại sau ít phút.</p>}
           <small className="lp-fine">Không cần tài khoản · Dữ liệu mẫu được gắn nhãn · Xử lý AI/ghi âm cần sự đồng ý riêng</small>
         </div>

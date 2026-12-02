@@ -146,11 +146,31 @@ def run_once(session_factory=SessionLocal, extractor=None):
     return True
 
 
-def main():
-    print("FOLLOWTHROUGH durable worker started (no raw source logging)", flush=True)
+def _worker_loop():
     while True:
-        if not run_once():
+        try:
+            worked = run_once()
+        except Exception:
+            worked = False
+        if not worked:
             time.sleep(settings.worker_poll_seconds)
+
+
+def main():
+    from concurrent.futures import ThreadPoolExecutor
+
+    concurrency = max(1, settings.worker_concurrency)
+    print(
+        f"FOLLOWTHROUGH durable worker started (concurrency={concurrency}, no raw source logging)",
+        flush=True,
+    )
+    if concurrency == 1:
+        _worker_loop()
+        return
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = [pool.submit(_worker_loop) for _ in range(concurrency)]
+        for future in futures:
+            future.result()
 
 
 if __name__ == "__main__":
