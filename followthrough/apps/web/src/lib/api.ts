@@ -40,3 +40,10 @@ export const sourceLabel: Record<string, string> = { manual: 'Nhập thủ công
 export function dateOnly(date: string | null) { if (!date) return 'Chưa có hạn'; const [year, month, day] = date.split('-'); return `${day}/${month}/${year}`; }
 export function dateTime(value: string) { return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value)); }
 export function todayDate() { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+export function avatarTone(name?: string | null): string {
+  const s = (name || '').trim();
+  if (!s) return 'neutral';
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return `tone-${h % 5}`;
+}

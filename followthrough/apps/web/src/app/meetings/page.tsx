@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useHub } from '@/components/workspace';
 import { Icon } from '@/components/icons';
-import { dateTime, isDemoSession, statusLabel, type SourceItem } from '@/lib/api';
+import { avatarTone, dateTime, isDemoSession, statusLabel, type SourceItem } from '@/lib/api';
 
 function renderMeetingHighlight(source: SourceItem) {
   const ev = source.evidence[0];
@@ -79,7 +79,7 @@ export default function Meetings() {
               <article className="stream-item" key={item.id}>
                 <div className="stream-item-head">
                   <div className="stream-speaker">
-                    <span className="avatar indigo">{(item.actor_name || 'H').slice(0, 1)}</span>
+                    <span className={`avatar ${avatarTone(item.actor_name)}`}>{(item.actor_name || 'H').slice(0, 1)}</span>
                     <strong>{item.actor_name || 'Biên bản cuộc họp'}</strong>
                     <span className="tag neutral">Biên bản họp</span>
                     {item.fixture_mode && <span className="tag indigo">DEMO_FIXTURE</span>}

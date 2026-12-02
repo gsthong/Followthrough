@@ -1,5 +1,5 @@
 'use client';
-import { dateOnly, statusLabel, type Task } from '@/lib/api';
+import { avatarTone, dateOnly, statusLabel, type Task } from '@/lib/api';
 import { Icon } from './icons';
 
 export function TaskCard({
@@ -14,7 +14,7 @@ export function TaskCard({
   return (
     <button
       type="button"
-      className={`task-card ${compact ? 'compact' : ''} ${task.status === 'done' ? 'is-done' : ''}`}
+      className={`task-card status-${task.status} ${compact ? 'compact' : ''} ${task.status === 'done' ? 'is-done' : ''}`}
       onClick={() => open(task.id)}
       data-task-id={task.id}
     >
@@ -38,7 +38,7 @@ export function TaskCard({
 
       <div className="task-card-meta">
         <span className="task-owner">
-          <span className={`avatar ${task.owner_id ? 'indigo' : 'neutral'}`}>
+          <span className={`avatar ${task.owner_id ? avatarTone(task.owner_name) : 'neutral'}`}>
             {task.owner_name?.charAt(0) || '?'}
           </span>
           {task.owner_name || 'Chưa giao'}

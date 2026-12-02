@@ -443,7 +443,7 @@ export default function Workflow() {
                     refY="3.5"
                     orient="auto"
                   >
-                    <path d="M0 0L7 3.5L0 7" fill="#64748B" />
+                    <path d="M0 0L7 3.5L0 7" fill="#EA580C" />
                   </marker>
                 </defs>
                 {edges.map((edge, index) => {
@@ -454,8 +454,8 @@ export default function Workflow() {
                       <path
                         d={`M${a.x + 105},${a.y + 68} Q${(a.x + b.x) / 2 + 105},${(a.y + b.y) / 2 + 92} ${b.x + 105},${b.y + 68}`}
                         fill="none"
-                        stroke={edge.type === 'depends_on' ? '#475569' : '#CBD2D9'}
-                        strokeWidth={edge.type === 'depends_on' ? '1.6' : '1.2'}
+                        stroke={edge.type === 'depends_on' ? '#EA580C' : '#94A3B8'}
+                        strokeWidth={edge.type === 'depends_on' ? '1.8' : '1.2'}
                         markerEnd="url(#workflow-arrow)"
                       />
                       <text

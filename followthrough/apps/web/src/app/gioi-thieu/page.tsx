@@ -95,11 +95,16 @@ export default function Landing() {
           <small className="lp-fine">Không cần tài khoản · Dữ liệu mẫu được gắn nhãn · Xử lý AI/ghi âm cần sự đồng ý riêng</small>
         </div>
         <div className="lp-hero-card panel" aria-label="Ví dụ một công việc qua nhiều nguồn">
-          <div className="lp-card-head"><span className="tag indigo">Một công việc</span><span className="lp-card-id">cùng một mã định danh</span></div>
-          <h3>Hoàn thiện tài liệu API thanh toán</h3>
-          <div className="lp-card-meta"><span className="avatar indigo">A</span>An · hạn 29/11</div>
-          <ol className="lp-mini-timeline">{lifecycle.map(item => <li key={item.result}><span className="lp-dot"/><strong>{item.result}</strong><span>{item.who}: “{item.text.length > 48 ? item.text.slice(0, 48) + '…' : item.text}”</span></li>)}</ol>
-          <span className="lp-caption">KỊCH BẢN MẪU · DEMO_FIXTURE, KHÔNG PHẢI KẾT QUẢ AI TRỰC TIẾP</span>
+          <div className="lp-card-banner">
+            <span className="tag teal">Một công việc</span>
+            <span className="lp-card-id">cùng một mã định danh</span>
+          </div>
+          <div className="lp-hero-card-body">
+            <h3>Hoàn thiện tài liệu API thanh toán</h3>
+            <div className="lp-card-meta"><span className="avatar tone-0">A</span>An · hạn 29/11</div>
+            <ol className="lp-mini-timeline">{lifecycle.map((item, idx) => <li key={item.result} className={`dot-${idx}`}><span className="lp-dot"/><strong>{item.result}</strong><span>{item.who}: “{item.text.length > 48 ? item.text.slice(0, 48) + '…' : item.text}”</span></li>)}</ol>
+            <span className="lp-caption">KỊCH BẢN MẪU · DEMO_FIXTURE, KHÔNG PHẢI KẾT QUẢ AI TRỰC TIẾP</span>
+          </div>
         </div>
       </section>
 

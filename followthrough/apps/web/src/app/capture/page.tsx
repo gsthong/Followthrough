@@ -8,6 +8,7 @@ import { ImageOcrCapture } from '@/components/image-ocr';
 import { suggestion, suggestionNames } from '@/components/first-steps';
 import {
   api,
+  avatarTone,
   json,
   isDemoSession,
   dateTime,
@@ -831,7 +832,7 @@ export default function Capture() {
               <article className="stream-item" key={item.id}>
                 <div className="stream-item-head">
                   <div className="stream-speaker">
-                    <span className="avatar indigo">{(item.actor_name || 'N').slice(0, 1)}</span>
+                    <span className={`avatar ${avatarTone(item.actor_name)}`}>{(item.actor_name || 'N').slice(0, 1)}</span>
                     <strong>{item.actor_name || 'Chưa gán người nói'}</strong>
                     <span className="tag neutral">
                       {sourceLabel[item.provider] || item.provider}

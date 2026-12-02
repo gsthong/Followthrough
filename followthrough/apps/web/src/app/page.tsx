@@ -101,17 +101,21 @@ export default function Today() {
       )}
 
       <section className="overview-strip" aria-label="Tổng quan trạng thái hôm nay">
-        <Link href="/tasks" className="metric">
+        <Link href="/tasks" className="metric tone-cobalt">
           <div className="metric-label">
-            <Icon name="today" size={15} />
+            <span className="metric-badge">
+              <Icon name="today" size={16} />
+            </span>
             <span>Đến hạn hôm nay</span>
           </div>
           <strong>{hub.brief?.due_today.length || 0}</strong>
           <small>Theo hạn đã ghi nhận</small>
         </Link>
-        <Link href="/tasks?status=blocked" className="metric">
+        <Link href="/tasks?status=blocked" className="metric tone-amber">
           <div className="metric-label">
-            <Icon name="clock" size={15} />
+            <span className="metric-badge">
+              <Icon name="clock" size={16} />
+            </span>
             <span>Đang chờ</span>
           </div>
           <strong>
@@ -119,17 +123,21 @@ export default function Today() {
           </strong>
           <small>Cần thông tin hoặc hỗ trợ</small>
         </Link>
-        <Link href="/inbox" className="metric">
+        <Link href="/inbox" className="metric tone-coral">
           <div className="metric-label">
-            <Icon name="inbox" size={15} />
+            <span className="metric-badge">
+              <Icon name="inbox" size={16} />
+            </span>
             <span>Cần bạn duyệt</span>
           </div>
           <strong>{pending.length}</strong>
           <small>Chưa ghi sổ khi chưa duyệt</small>
         </Link>
-        <Link href="/tasks?status=done" className="metric">
+        <Link href="/tasks?status=done" className="metric tone-emerald">
           <div className="metric-label">
-            <Icon name="check" size={15} />
+            <span className="metric-badge">
+              <Icon name="check" size={16} />
+            </span>
             <span>Đã hoàn thành</span>
           </div>
           <strong>{done.length}</strong>

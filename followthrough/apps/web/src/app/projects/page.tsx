@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useHub } from '@/components/workspace';
 import { Icon } from '@/components/icons';
-import { api, json, isDemoSession, type Person, type Project } from '@/lib/api';
+import { api, avatarTone, json, isDemoSession, type Person, type Project } from '@/lib/api';
 
 export default function Projects() {
   const hub = useHub();
@@ -134,7 +134,7 @@ export default function Projects() {
           <div className="people-chips">
             {hub.people.map(person => (
               <span className="person-chip" key={person.id}>
-                <span className="avatar indigo">{person.display_name.slice(0, 1)}</span>
+                <span className={`avatar ${avatarTone(person.display_name)}`}>{person.display_name.slice(0, 1)}</span>
                 <strong>{person.display_name}</strong>
                 {person.aliases && person.aliases.length > 1 && (
                   <small>({person.aliases.slice(0, 3).join(', ')})</small>

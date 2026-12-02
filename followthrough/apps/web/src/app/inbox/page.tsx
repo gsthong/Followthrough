@@ -212,9 +212,17 @@ export default function Inbox() {
         {proposals.map(proposal => {
           const target = hub.tasks.find(task => task.id === proposal.target_id);
           const proven = proposal.evidence.length > 0 && !proposal.evidence[0].unavailable;
+          const opClass =
+            proposal.operation === 'CREATE'
+              ? 'op-create'
+              : proposal.operation === 'COMPLETE'
+                ? 'op-complete'
+                : proposal.operation === 'ASK_CLARIFICATION'
+                  ? 'op-clarify'
+                  : 'op-update';
 
           return (
-            <article className="proposal-card" key={proposal.id}>
+            <article className={`proposal-card ${opClass}`} key={proposal.id}>
               <div className="proposal-heading">
                 <span className={`proposal-symbol ${proposal.operation === 'CREATE' ? 'create' : 'update'}`}>
                   <Icon name={proposal.operation === 'CREATE' ? 'plus' : 'source'} size={18} />

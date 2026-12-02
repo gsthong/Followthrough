@@ -18,24 +18,28 @@ const prompts = [
     'Hôm nay ưu tiên gì?',
     'Hôm nay tôi nên ưu tiên những công việc nào? Hãy dựa trên hạn, người phụ trách và trạng thái đã ghi nhận.',
     'today',
+    'tone-cobalt',
   ],
   [
     'blocked',
     'Đang vướng ở đâu?',
     'Những công việc nào đang bị chặn hoặc chờ người khác? Nêu điều đã biết và điều cần làm rõ.',
     'clock',
+    'tone-coral',
   ],
   [
     'deadline',
     'Vì sao hạn thay đổi?',
     'Các công việc đã thay đổi hạn gần đây vì sao? Chỉ giải thích khi có lịch sử và bằng chứng.',
     'history',
+    'tone-amber',
   ],
   [
     'report',
     'Soạn nháp báo cáo',
     'Soạn bản nháp báo cáo tiến độ ngắn từ công việc hiện tại: đã xong, đang làm, đang chờ và điều cần xác nhận. Không khẳng định đã gửi báo cáo.',
     'source',
+    'tone-emerald',
   ],
 ] as const;
 
@@ -130,18 +134,21 @@ export default function Assistant() {
       <div className="assistant-grid">
         <section className="assistant-main">
           <div className="assistant-prompts" aria-label="Câu hỏi gợi ý">
-            {prompts.map(([id, title, text, icon]) => (
+            {prompts.map(([id, title, text, icon, tone]) => (
               <button
                 type="button"
                 disabled={busy}
                 key={id}
+                className={`prompt-card ${tone}`}
                 onClick={() => {
                   setQuestion(text);
                   setResult(null);
                   setError('');
                 }}
               >
-                <Icon name={icon === 'history' ? 'undo' : icon} size={16} />
+                <span className="prompt-badge">
+                  <Icon name={icon === 'history' ? 'undo' : icon} size={16} />
+                </span>
                 <span>{title}</span>
                 <Icon name="arrow" size={14} />
               </button>
@@ -308,10 +315,31 @@ export default function Assistant() {
           <section className="panel assistant-principles">
             <h2>Nguyên tắc trả lời có căn cứ</h2>
             <ul>
-              <li>Câu trả lời chỉ dựa trên ngữ cảnh được máy chủ cung cấp trong không gian hiện tại.</li>
-              <li>Chọn nguồn trích dẫn để mở công việc chính và tự kiểm tra lịch sử từng phiên bản.</li>
-              <li>Chưa có dữ liệu thì tách riêng mục “Điều chưa đủ dữ liệu”; không tự đoán người hay hạn.</li>
-              <li>Nếu mô hình không khả dụng, hiển thị lỗi thật — không thay bằng kịch bản mẫu.</li>
+              <li>
+                <span className="principle-dot d0" aria-hidden="true" />
+                <span>
+                  Câu trả lời chỉ dựa trên ngữ cảnh được máy chủ cung cấp trong không gian hiện tại.
+                </span>
+              </li>
+              <li>
+                <span className="principle-dot d1" aria-hidden="true" />
+                <span>
+                  Chọn nguồn trích dẫn để mở công việc chính và tự kiểm tra lịch sử từng phiên bản.
+                </span>
+              </li>
+              <li>
+                <span className="principle-dot d2" aria-hidden="true" />
+                <span>
+                  Chưa có dữ liệu thì tách riêng mục “Điều chưa đủ dữ liệu”; không tự đoán người hay
+                  hạn.
+                </span>
+              </li>
+              <li>
+                <span className="principle-dot d3" aria-hidden="true" />
+                <span>
+                  Nếu mô hình không khả dụng, hiển thị lỗi thật — không thay bằng kịch bản mẫu.
+                </span>
+              </li>
             </ul>
           </section>
 
