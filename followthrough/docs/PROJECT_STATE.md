@@ -1,5 +1,19 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-03
 
+## Rich Interactive Task & Risk Cards + Inline Quick Preview — 2026-12-03
+Branch `feat/design-system-revamp` (local commits only; PR #11/#12/#13 and `master` untouched; VPS `3.107.40.202` untouched pending user approval; Google Calendar, Discord, and Telegram untouched for teammate handoff).
+
+- **Rich Card Face & Inline Preview (`followthrough/apps/web/src/`):**
+  - `components/task-inline-preview.tsx` & `components/icons.tsx` (`chevron`): created lazy inline quick-preview drawer inside cards (`GET /v1/tasks/:id` + optimistic `PATCH /v1/tasks/:id` with `expected_version`), displaying 4 1-click quick status pills (`Cần làm`, `Đang làm`, `Đang chờ`, `Hoàn thành`), full unclamped description, 2-column metadata grid (`Dự án`, `Hạn hoàn thành`, `Cập nhật`, `Đồng bộ`), clickable prerequisite blocker chips, Archival Amber verbatim evidence quotes (`char_start..char_end`), latest history event, and deep link to full edit drawer.
+  - `components/task-card.tsx` & `app/page.tsx`: upgraded `TaskCard` (both on `/` Hôm nay and `/tasks` Kanban) to always show project badge, 2-line description, blocker hint, interactive quick-done checkbox (`Hoàn thành nhanh` / `Mở lại công việc`), full date (`dd/mm/yyyy`), and `Xem nhanh` inline toggle while keeping center/title click opening `TaskDetail`.
+  - `components/coordination-panel.tsx` & `app/globals.css`: upgraded `Rủi ro thực thi & Bản nháp nhắc việc` items from flat divider rows into tactile status-striped cards showing `#id`, project badge, status pill, risk badges (`coral`/`amber`), task title + description, owner avatar, due date, evidence count/version, unsent draft callout box, and `Xem nhanh` inline preview alongside `Sao chép nháp` and `Mở việc`. Added `.tag.coral`, `.status-tiny.in_progress`, and responsive `.inline-meta-grid` rules.
+  - `tests/stage3-ux.spec.ts`: added Playwright E2E test verifying card-face info, inline `Xem nhanh` expansion without opening `role="dialog"`, 1-click status `PATCH` (`expected_version`), drawer fallback, and zero horizontal overflow.
+- **Verified Post-Final-Edit (Local Preview Live at `http://127.0.0.1:3100`):**
+  - Static design gates: `CSS font-size < 12px` = **`0`**, legacy lavender hexes = **`0`**, AI-slop markers = **`0`**, `tsc --noEmit` exit **`0`**, `next build` exit **`0`** (17 routes).
+  - Full Playwright E2E against rebuilt `db`+`api`+`worker`+`web` (`http://127.0.0.1:3100`): **`68 passed, 4 skipped`** (`LIVE_AI_E2E`), **`0 failed`** across `[desktop]` and `[mobile]`.
+  - Real Chromium render check (`1440×900`/`1440×1100` desktop & `390×844` mobile): `overflow: false` across all 14 captures (including expanded `Xem nhanh` cards on Today); local Docker `db`, `api`, `worker`, `web` left running for immediate user verification while `automation` and `sink` remain `Exited`.
+- **Next executable task:** User refreshes `http://127.0.0.1:3100` to verify rich task/risk cards live, then approve PR push + VPS deploy.
+
 ## Redesign UI/UX: Vibrant Tactile Hybrid Workspace (Non-Monochrome, Anti-AI-Slop) — 2026-12-03
 Branch `feat/design-system-revamp` (local commits only, stacked on `feat/stage3-ux-realtime-ocr`; PR #11/#12/#13 and `master` untouched; not pushed or deployed to VPS pending user approval; Google Calendar, Discord, and Telegram remain untouched for teammate handoff).
 

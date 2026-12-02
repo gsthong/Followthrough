@@ -268,3 +268,118 @@ test('SIMULATED Capture Zalo screenshot OCR populates editable textarea and Crea
   await form.getByRole('button', { name: 'Tạo workspace cho nhóm' }).click();
   expect(createdWorkspaces).toEqual([{ workspace_name: 'Team Chung Kết', display_name: 'Bảo', template: 'sprint_tech' }]);
 });
+
+test('SIMULATED rich TaskCard and CoordinationPanel cards support inline quick preview and drawer fallback', async ({ page }) => {
+  const richTask = {
+    ...tasks[0],
+    description: 'Kiểm tra log kết nối sandbox VietQR và tăng timeout retry ở gateway.',
+  };
+  let currentTask = { ...richTask };
+  const patchBodies: unknown[] = [];
+
+  const detailPayload = (taskObj: typeof richTask) => ({
+    ...taskObj,
+    evidence: [
+      {
+        id: 'ev-t1',
+        source_event_id: 'src-t1',
+        quote: 'An kiểm tra giúp lỗi timeout cổng VietQR trước thứ 6 nhé.',
+        char_start: 0,
+        char_end: 58,
+        provider: 'slack',
+        occurred_at: '2026-12-02T03:00:00Z',
+        source_url: null,
+        unavailable: false,
+      },
+    ],
+    history: [
+      {
+        id: 'hist-1',
+        operation: 'PATCH',
+        prior_version: 2,
+        new_version: taskObj.version,
+        patch: { status: taskObj.status },
+        before: {},
+        actor: 'Bảo',
+        created_at: '2026-12-02T04:00:00Z',
+        evidence_ids: ['ev-t1'],
+      },
+    ],
+    dependencies: [],
+    external_links: [],
+  });
+
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/v1/events/stream') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream; charset=utf-8',
+        body: 'event: connected\ndata: {"workspace_id":"w-s3","tasks_count":1,"pending_proposals":1}\n\n',
+      });
+    }
+    if (path === '/api/v1/tasks/task-1' && req.method() === 'PATCH') {
+      const body = req.postDataJSON();
+      patchBodies.push(body);
+      currentTask = {
+        ...currentTask,
+        ...body.patch,
+        version: currentTask.version + 1,
+      };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(currentTask) });
+    }
+    if (path === '/api/v1/tasks/task-1' && req.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detailPayload(currentTask)) });
+    }
+    const map: Record<string, unknown> = {
+      '/api/ready': { database: true, llm_configured: true, model_status: 'LIVE_CONFIGURED', worker: 'SIMULATED' },
+      '/api/v1/session': session,
+      '/api/v1/tasks': { items: [currentTask] },
+      '/api/v1/people': { items: people },
+      '/api/v1/projects': { items: [session.project] },
+      '/api/v1/proposals': { items: [ambiguousProposal] },
+      '/api/v1/integrations': { items: [] },
+      '/api/v1/decisions': { items: [] },
+      '/api/v1/sources': { items: [] },
+      '/api/v1/briefs/today': { due_today: [], overdue: [], waiting: [], needs_review: 1, summary: '' },
+      '/api/v1/projects/p-s3/coordination': coordinationPayload,
+      '/api/v1/analytics': analyticsPayload,
+    };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(map[path] ?? { items: [] }) });
+  });
+
+  await page.goto('/');
+
+  const focusCard = page.locator('.focus-task-list [data-task-id="task-1"]');
+  const riskCard = page.locator('.coordination-panel .draft-card').first();
+
+  await expect(focusCard).toContainText(richTask.title);
+  await expect(focusCard).toContainText(richTask.description);
+  await expect(focusCard).toContainText(session.project.name);
+
+  await expect(riskCard).toContainText(richTask.title);
+  await expect(riskCard).toContainText(richTask.description);
+
+  // Expand inline preview on focus TaskCard without opening TaskDetail dialog
+  await focusCard.getByRole('button', { name: 'Xem nhanh' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(focusCard).toContainText('An kiểm tra giúp lỗi timeout cổng VietQR trước thứ 6 nhé.');
+  expect(await noOverflow(page)).toBe(true);
+
+  // 1-click quick status transition sends PATCH with expected_version and patch.status
+  await focusCard.getByRole('button', { name: 'Đang làm', exact: true }).click();
+  await expect.poll(() => patchBodies.length).toBe(1);
+  expect(patchBodies[0]).toEqual({ expected_version: 3, patch: { status: 'in_progress' } });
+
+  // Expand inline preview on CoordinationPanel draft card without opening TaskDetail dialog
+  await riskCard.getByRole('button', { name: 'Xem nhanh' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(riskCard).toContainText('An kiểm tra giúp lỗi timeout cổng VietQR trước thứ 6 nhé.');
+  expect(await noOverflow(page)).toBe(true);
+
+  // Clicking card title / Mở việc still opens full TaskDetail dialog
+  await riskCard.getByRole('button', { name: 'Mở việc' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByTestId('canonical-id')).toHaveText('task-1');
+});

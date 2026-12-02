@@ -190,7 +190,7 @@ export default function Today() {
 
             <div className="focus-task-list">
               {active.slice(0, 4).map(task => (
-                <TaskCard key={task.id} task={task} open={setTaskId} compact />
+                <TaskCard key={task.id} task={task} open={setTaskId} />
               ))}
               {!active.length && (
                 <div className="empty-small">
