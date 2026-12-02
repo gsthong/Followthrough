@@ -1,7 +1,26 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-02
 
+## Stage 1 live on public VPS + GitHub PR #11 — 2026-12-02
+- **Git / Pull Request:**
+  - Created and pushed branch `feat/showcase-stage1-hardening` (head `a59e73e` + doc checkpoint) stacked on `docs/calendar-consent-handoff` (`3107350`).
+  - Opened **PR #11** (`https://github.com/gsthong/momebeo/pull/11`, `state=open`, **NOT merged**; `master` and PR #10 untouched).
+  - Scope boundary: Google Calendar, Discord, and Telegram integrations remain left untouched for teammate handoff.
+- **Public VPS Deployment (`3.107.40.202` / `https://followthrough.3-107-40-202.sslip.io`):**
+  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T152410Z` (`followthrough.dump` 97K, `.env` 619B `0600`); previous images tagged `followthrough-api:pre-a59e73e-20261202T152410Z` and `followthrough-web:pre-a59e73e-20261202T152410Z`; pre-deploy DB count `70` tasks.
+  - Deployed `git archive a59e73e` to `/opt/followthrough-releases/a59e73e` with existing VPS `.env` copied verbatim (`cmp` verified identical), rebuilt `api` and `web`, and switched symlink `/opt/followthrough/current -> /opt/followthrough-releases/a59e73e`.
+  - Postgres preserved all **70** tasks; migrations `0001_initial`..`0005_indexes` and all `ix_*` indexes verified; `worker` started with `concurrency=4`; `9router.service` and `9router-healthcheck.timer` active.
+- **Live Slack & Trello Showcase on VPS (zero secrets stored/logged):**
+  - Local Docker Compose stack stopped (`docker compose stop`) before enabling VPS Socket Mode so only one consumer runs.
+  - Configured VPS tokens via `/usr/local/sbin/followthrough-set-slack-trello` (`Slack auth.test ok (team T0CM7G146CX)`, `Slack Socket Mode token ok`, `Trello board 200`) and verified `followthrough-automation-1` loaded all 4 credentials cleanly with 6 running threads.
+  - Initialized showcase workspace `48a504f0-8633-43d8-a481-ec32b487eb41` via `/usr/local/sbin/followthrough-showcase`: Slack `connected` (`C0CMSBBR23H`), Trello `connected` (`read_verified=True`, board `6b0e2993614f9e7cde9659f2`), public invite code **`2AX3-E8ER`** (expires `2027-01-01T15:27:37.138938+00:00`).
+- **Public HTTPS & Runtime Verification:**
+  - All 15 checked public routes returned HTTP **200** over HTTPS (`/`, `/gioi-thieu`, `/nhan-su`, `/workflow`, `/tasks`, `/inbox`, `/capture`, `/integrations`, `/meetings`, `/decisions`, `/projects`, `/assistant`, `/join/AAAA-AAAA`, `/api/health`, `/api/ready`); `/api/ready` returned `{"database":true,"llm_configured":true,"model_status":"LIVE_CONFIGURED","worker":"separate_process_required"}`.
+  - `GET /v1/integrations` reported `slack=connected`, `trello=connected`, `asr=configured`, and `discord`/`telegram`/`google_calendar=setup_required`. Zero errors or token patterns in `api`/`worker`/`sink`/`automation`/`web`/`proxy` logs.
+- **Remaining Owner UI Checks Before External Judges:**
+  - Switch Trello board `FOLLOWTHROUGH Test` (`https://trello.com/b/Agb4vyX4/followthrough-test`) visibility from `org` to **Public** (read-only) and generate a 30-day Slack invite link if sharing directly with external judges.
+
 ## Chặng 1: Hardened showcase, Slack interactive buttons, concurrency & UI truthfulness — 2026-12-02
-Branch `docs/calendar-consent-handoff` (local commits only, not pushed or deployed to VPS yet).
+Branch `docs/calendar-consent-handoff` (local commits only, later pushed via PR #11 on `feat/showcase-stage1-hardening`).
 
 - **Backend hardening & showcase readiness:**
   - Restricted `PATCH /v1/settings` and `POST /v1/projects` to workspace `admin` (`403 ADMIN_REQUIRED`).
