@@ -60,8 +60,18 @@ def migrate():
                 ):
                     connection.exec_driver_sql(sql)
             connection.execute(insert(versions).values(version="0005_indexes"))
+        if "0006_retrieval_and_clarifications" not in applied:
+            Base.metadata.create_all(connection)
+            if connection.dialect.name == "postgresql":
+                connection.exec_driver_sql(
+                    "ALTER TABLE proposals ADD COLUMN IF NOT EXISTS clarification_options JSONB NOT NULL DEFAULT '{}'::jsonb"
+                )
+                connection.exec_driver_sql(
+                    "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS embedding JSONB"
+                )
+            connection.execute(insert(versions).values(version="0006_retrieval_and_clarifications"))
     print(
-        "Migrations0001_initial/0002_integrations/0003_resource_binding/0004_invites/0005_indexes applied/verified"
+        "Migrations0001_initial/0002_integrations/0003_resource_binding/0004_invites/0005_indexes/0006_retrieval_and_clarifications applied/verified"
     )
 
 

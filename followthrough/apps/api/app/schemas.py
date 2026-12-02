@@ -58,7 +58,7 @@ class VersionInput(Strict):
 
 class IngestInput(Strict):
     project_id: str
-    text: str = Field(min_length=1, max_length=20000)
+    text: str = Field(min_length=1, max_length=80000)
     occurred_at: datetime
     timezone: str = "Asia/Ho_Chi_Minh"
     actor_id: str | None = None
@@ -140,7 +140,35 @@ class Candidate(Strict):
     dependency_task_id: str | None = None
 
 
+class DecisionItem(Strict):
+    statement: str = Field(min_length=1, max_length=1000)
+    quote: str = Field(min_length=1, max_length=20000)
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+
+
 class Extraction(Strict):
     items: list[Candidate] = Field(max_length=20)
-    decisions: list[str] = Field(default_factory=list, max_length=10)
+    decisions: list[DecisionItem] = Field(default_factory=list, max_length=10)
     ignored: int = Field(default=0, ge=0)
+
+    @field_validator("decisions", mode="before")
+    @classmethod
+    def coerce_decisions(cls, value):
+        if not isinstance(value, list):
+            return value
+        coerced = []
+        for item in value:
+            if isinstance(item, str):
+                trimmed = item.strip()
+                coerced.append(
+                    {
+                        "statement": trimmed[:1000] if trimmed else item,
+                        "quote": trimmed[:20000] if trimmed else item,
+                        "start": 0,
+                        "end": max(1, len(trimmed)),
+                    }
+                )
+            else:
+                coerced.append(item)
+        return coerced

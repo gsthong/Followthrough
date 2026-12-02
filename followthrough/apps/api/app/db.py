@@ -134,6 +134,7 @@ class Task(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     last_source_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     manual_locks: Mapped[list] = mapped_column(JSON, default=list)
+    embedding: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
 
 class TaskEvidence(Base):
@@ -169,6 +170,7 @@ class Proposal(Base):
     evidence_ids: Mapped[list] = mapped_column(JSON)
     reason_codes: Mapped[list] = mapped_column(JSON, default=list)
     uncertainties: Mapped[list] = mapped_column(JSON, default=list)
+    clarification_options: Mapped[dict] = mapped_column(JSON, default=dict)
     title: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(20), default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

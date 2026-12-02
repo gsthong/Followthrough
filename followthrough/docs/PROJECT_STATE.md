@@ -1,5 +1,24 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-02
 
+## Chặng 2: Bilingual Hybrid Retrieval, Chunking, Grounded Decisions & 120-Event Live Benchmark — 2026-12-02
+Branch `feat/stage2-ai-hybrid-benchmark` (stacked on `72bde45`, local commit only — PR #11 on `feat/showcase-stage1-hardening` and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
+
+- **AI Engine & Backend Upgrades (`followthrough/apps/api/app/`):**
+  - `retrieval.py` + `engine.py::candidates()`: implemented 4-channel Reciprocal Rank Fusion (`rank_tasks` / `rank_tasks_for_source` / `rank_tasks_for_query`) blending IDF-weighted asymmetric lexical recall, 21 bilingual Vi↔En concept clusters (`CONCEPT_GROUPS`), best-window char 3-gram cosine similarity, optional OpenAI-compatible dense embeddings (`config.embedding_configured` / `embed_text`), plus same-thread (`thread_id`/`channel_id`) and owner affinity, while strictly enforcing tenant isolation and excluding `unavailable`/`removed` evidence.
+  - `chunking.py` + `extraction.py` + `schemas.py`: line-aligned transcript chunking (`split_transcript_chunks` up to 80,000 chars, overlap <= 600 chars, exact codepoint offset remapping and cross-chunk deduplication in `merge_chunk_extractions`), Vietnamese time-of-day prefix stripping in `resolve_date` (`trước 17h thứ sáu`, `17:00 ngày mai`, `9h30 sáng t2 tuần sau`), `suggest_date_options()` for ambiguous terms (`cuối tuần`, `đầu tuần sau`, `giữa tuần`, `tuần sau`, `cuối tháng`), structured `DecisionItem(statement, quote, start, end)` with backwards-compatible string validator.
+  - `engine.py` + `db.py` + `migrate.py` + `serialize.py`: migration `0006_retrieval_and_clarifications` (`proposals.clarification_options`, `tasks.embedding`), `_resolve_person_candidates` populating ambiguous `owner_candidates` + `due_date_options` on `Proposal.clarification_options`, and `_ground_decision()` enforcing verbatim quote offsets + undecided/negated-decision polarity guard + content-token overlap check.
+  - `assistant.py` + `prompt_assistant.txt`: integrated `rank_tasks_for_query` over up to 200 scoped tasks (keeping top-30 budget) and `_verified_empty_set_answer()` allowing verified zero-result answers (e.g. 0 blocked/overdue/done/changed tasks) with `citations: []` while preserving strict abstention whenever citations were dropped or claims contradict context.
+- **Verification (Post-Final-Edit, Zero Secrets, Local `automation` Stopped):**
+  - `apps/api`: `ruff check app tests` → clean; `tests/test_stage2_ai.py` → **14 passed**; full suite against local Postgres 16 (`0006_retrieval_and_clarifications` applied) → **215 passed, 0 skipped** (1 expected Windows NTFS `chmod 0o600` assertion in `test_calendar_oauth.py`, verified `0o600` inside Linux container earlier; local `db` container stopped cleanly afterward).
+  - `connectors`: `python -m pytest -q` → **76 passed**; `apps/web`: `npm run typecheck` → exit **0**.
+- **Scientific 120-Event / 30-Thread Live Benchmark (`followthrough/evaluation/benchmark/`):**
+  - Executed `run_benchmark.py --mode live` on `dataset_vi_120.json` using real `cx/gpt-6-luna` (isolated SQLite in-memory per thread, 0 failed calls; see `evaluation/benchmark/REPORT.md` & `results_live.json`):
+    - **Retrieval Ablation (12 distractor-loaded queries):** Legacy Token Scorer `Recall@1=58.33%`, `Recall@5=83.33%`, `MRR=0.6968` → Stage 2 Hybrid RRF **`Recall@1=91.67%`, `Recall@5=100.00%`, `MRR=0.9444`**.
+    - **B0 Regex (98 tasks created):** `35.00%` action accuracy, `5.56%` duplicate avoidance, `60.00%` NO_OP precision, `0.00%` offset grounding, `50.00%` adversarial guard.
+    - **B1 Stateless LLM (61 tasks created, 120 calls, 39,396 tok, p50 3.83s):** `61.67%` action accuracy, `47.22%` duplicate avoidance, `92.00%` NO_OP precision, `100.00%` quote match, `88.33%` zero-hallucination/guard (`12` owner/date hallucinations), `50.00%` adversarial guard (`4/8` failures).
+    - **B2 FOLLOWTHROUGH Stage 2 (27 tasks created, 117 calls + 3 skipped, 306,479 tok, p50 7.36s):** **`70.00%` action accuracy, `88.89%` duplicate avoidance (+41.7 pp vs B1), `100.00%` NO_OP precision, `100.00%` offset grounding, `100.00%` zero-hallucination/guard, `100.00%` adversarial/negated-decision guard (`8/8`)**.
+- **Next executable task:** Either open PR #12 + deploy Chặng 2 to VPS `3.107.40.202`, or proceed to Chặng 3 (SSE realtime, `/coordination` UI, 1-click clarification buttons for `clarification_options`, Zalo screenshot OCR, Analytics FR18, 3 project templates).
+
 ## Stage 1 live on public VPS + GitHub PR #11 — 2026-12-02
 - **Git / Pull Request:**
   - Created and pushed branch `feat/showcase-stage1-hardening` (head `a59e73e` + doc checkpoint) stacked on `docs/calendar-consent-handoff` (`3107350`).

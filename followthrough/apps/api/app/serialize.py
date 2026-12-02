@@ -235,7 +235,10 @@ def proposal_json(db, proposal):
             "uncertainties",
             "created_at",
         )
-    } | {"evidence": [evidence_json(db, e) for e in evidence]}
+    } | {
+        "clarification_options": proposal.clarification_options or {},
+        "evidence": [evidence_json(db, e) for e in evidence],
+    }
 
 
 def job_json(job):

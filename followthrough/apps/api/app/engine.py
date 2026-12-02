@@ -8,7 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.db import Decision, Evidence, Person, Proposal, SourceEvent, Task, Workspace
-from app.extraction import resolve_date
+from app.extraction import resolve_date, suggest_date_options
+from app.retrieval import content_tokens, fold_vi, rank_tasks_for_source
 from app.workflow import add_dependency, create_task, mutate, scoped, validate_patch
 
 
@@ -51,6 +52,23 @@ def _resolve_person_ref(raw_ref: str | None, people: dict[str, Person]) -> str |
     if len(folded_matches) == 1:
         return folded_matches[0]
     return None
+
+
+def _resolve_person_candidates(raw_ref: str | None, people: dict[str, Person]) -> list[Person]:
+    """Return matching candidate Person rows when an honorific/alias matches multiple people."""
+    if not raw_ref or not raw_ref.strip() or raw_ref in people:
+        return []
+    cleaned = _HONORIFIC_RE.sub("", raw_ref.strip().lstrip("@")).strip()
+    if not cleaned:
+        return []
+    cand_fold = _fold_vi(cleaned)
+    matches = []
+    for person in people.values():
+        names = [person.display_name, *(person.aliases or [])]
+        norm_names = [n.strip().lstrip("@") for n in names if isinstance(n, str) and n.strip()]
+        if any(_fold_vi(n) == cand_fold for n in norm_names):
+            matches.append(person)
+    return matches if len(matches) > 1 else []
 
 
 def _tokens(text: str) -> list[str]:
@@ -99,28 +117,79 @@ def _repair_quote_span(source_text: str, quote: str, hinted_start: int, hinted_e
     return None
 
 
-def _ground_decision_span(source_text: str, statement: str) -> tuple[str, int, int] | None:
-    cleaned = (statement or "").strip()
-    if not cleaned:
+_UNDECIDED_DECISION_MARKERS = (
+    "chua chot",
+    "chua quyet",
+    "chua thong nhat",
+    "chua xac nhan",
+    "chua dong y",
+    "tam chua",
+    "chua chon",
+    "cho xem",
+    "not decided",
+    "no decision",
+    "undecided",
+)
+
+_NEGATED_DECISION_MARKERS = (
+    "khong chon",
+    "khong dung",
+    "khong lam",
+    "khong duyet",
+    "khong dong y",
+    "bac bo",
+    "tu choi",
+    "huy bo",
+    "won't",
+    "do not",
+    "don't",
+    "not use",
+    "not choose",
+)
+
+
+def _has_negation_marker(text: str) -> bool:
+    folded = " " + re.sub(r"\s+", " ", fold_vi(text)).strip() + " "
+    return any(
+        f" {marker} " in folded
+        for marker in ("khong", "chua", "bac bo", "tu choi", "huy", "not", "won't", "don't", "no")
+    )
+
+
+def _ground_decision(source_text: str, decision_item) -> tuple[str, str, int, int] | None:
+    """Validate structured DecisionItem against verbatim quote + negation/overlap guards."""
+    if isinstance(decision_item, str):
+        statement = decision_item.strip()
+        quote = statement
+        hinted_start, hinted_end = 0, len(statement)
+    else:
+        statement = (decision_item.statement or "").strip()
+        quote = (decision_item.quote or "").strip()
+        hinted_start, hinted_end = decision_item.start, decision_item.end
+    if not statement or not quote:
         return None
-    direct = _repair_quote_span(source_text, cleaned, 0, len(cleaned))
-    if direct is not None:
-        return direct
-    # Token overlap cannot prove that a paraphrase preserves negation or agreement.
-    return None
+    direct = _repair_quote_span(source_text, quote, hinted_start, hinted_end)
+    if direct is None:
+        return None
+    d_quote, d_start, d_end = direct
+    folded_quote = " " + re.sub(r"\s+", " ", fold_vi(d_quote)).strip() + " "
+    # Undecided statements must never become confirmed decisions.
+    if any(marker in folded_quote for marker in _UNDECIDED_DECISION_MARKERS):
+        return None
+    # Negated source quotes must preserve negation in the summarized statement.
+    if any(marker in folded_quote for marker in _NEGATED_DECISION_MARKERS) and not _has_negation_marker(
+        statement
+    ):
+        return None
+    stmt_tokens = set(content_tokens(statement))
+    quote_tokens = set(content_tokens(d_quote))
+    if stmt_tokens and quote_tokens and not (stmt_tokens & quote_tokens):
+        return None
+    return statement, d_quote, d_start, d_end
 
 
 def candidates(db, source):
-    rows = db.scalars(
-        select(Task)
-        .where(Task.workspace_id == source.workspace_id, Task.project_id == source.project_id)
-        .order_by(Task.updated_at.desc())
-        .limit(200)
-    ).all()
-    # Asymmetric token coverage + context shortlist narrows context cleanly even on long transcripts.
-    scored = [(idx, task, _candidate_score(source, task, idx)) for idx, task in enumerate(rows)]
-    scored.sort(key=lambda item: (item[2], -item[0]), reverse=True)
-    return [item[1] for item in scored[:20]]
+    return rank_tasks_for_source(db, source, limit=20)
 
 
 def accept_proposal(db, proposal, reviewer, correction=None):
@@ -328,6 +397,7 @@ def process_extraction(db, source, extraction):
             db.flush()
             evidence_ids.append(evidence.id)
         uncertainties = list(item.uncertainties)
+        clarification_options: dict = {}
         patch = item.patch.model_dump(mode="json", exclude_unset=True)
         target = shortlist.get(item.target_task_id) if item.target_task_id else None
         if item.target_task_id and target is None:
@@ -345,6 +415,11 @@ def process_extraction(db, source, extraction):
             resolved_owner = _resolve_person_ref(item.owner_ref, people)
             if resolved_owner is None:
                 uncertainties.append("Người phụ trách chưa được xác minh trong không gian.")
+                owner_cands = _resolve_person_candidates(item.owner_ref, people)
+                if owner_cands:
+                    clarification_options["owner_candidates"] = [
+                        {"id": p.id, "display_name": p.display_name} for p in owner_cands[:5]
+                    ]
             else:
                 patch["owner_id"] = resolved_owner
         if patch.get("owner_id") and patch["owner_id"] not in people:
@@ -366,6 +441,12 @@ def process_extraction(db, source, extraction):
                 uncertainties.extend(date_unknowns)
                 if resolved:
                     patch["due_date"] = resolved
+                else:
+                    date_opts = suggest_date_options(
+                        item.deadline_raw, source.occurred_at, source.timezone
+                    )
+                    if date_opts:
+                        clarification_options["due_date_options"] = date_opts
         if operation == "CREATE":
             exact = [
                 task
@@ -402,6 +483,7 @@ def process_extraction(db, source, extraction):
             evidence_ids=evidence_ids,
             title=item.title,
             uncertainties=uncertainties,
+            clarification_options=clarification_options,
             reason_codes=[
                 "EXACT_SOURCE_GROUNDING",
                 "DEMO_FIXTURE" if source.data.get("fixture_mode") else "MODEL_PROPOSAL",
@@ -431,10 +513,10 @@ def process_extraction(db, source, extraction):
                     "Xung đột trạng thái; cần xác nhận trước khi thay đổi."
                 ]
     for raw_decision in extraction.decisions:
-        grounded = _ground_decision_span(source.text, raw_decision)
+        grounded = _ground_decision(source.text, raw_decision)
         if grounded is None:
             continue
-        d_quote, d_start, d_end = grounded
+        d_statement, d_quote, d_start, d_end = grounded
         d_evidence = Evidence(
             workspace_id=source.workspace_id,
             source_event_id=source.id,
@@ -444,11 +526,12 @@ def process_extraction(db, source, extraction):
         )
         db.add(d_evidence)
         db.flush()
+        normalized_statement = d_statement.strip()[:1000]
         existing_decision = db.scalar(
             select(Decision).where(
                 Decision.workspace_id == source.workspace_id,
                 Decision.project_id == source.project_id,
-                Decision.statement == raw_decision.strip()[:1000],
+                Decision.statement == normalized_statement,
             )
         )
         if not existing_decision:
@@ -456,7 +539,7 @@ def process_extraction(db, source, extraction):
                 Decision(
                     workspace_id=source.workspace_id,
                     project_id=source.project_id,
-                    statement=raw_decision.strip()[:1000],
+                    statement=normalized_statement,
                     evidence_ids=[d_evidence.id],
                 )
             )
