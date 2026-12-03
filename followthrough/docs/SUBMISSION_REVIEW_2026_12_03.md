@@ -2,7 +2,7 @@
 
 **Closure status (2026-12-03 18:30 Asia/Ho_Chi_Minh):** PR #16 was merged into
 `followthrough` at `69a21cf`; `master` was fast-forwarded and pushed; no PR remains
-open. Documentation/evidence follow-ups bring the current HEAD to `bb9ebde`. The
+open. Documentation/evidence follow-ups remain after the merge. The
 public deployment runs release `a84498d` (the merge delta is docs/evidence only). The
 verified showcase loop and its limits are recorded in `PROJECT_STATE.md` and `DEMO.md`.
 
