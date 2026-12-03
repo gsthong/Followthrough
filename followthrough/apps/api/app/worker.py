@@ -44,7 +44,8 @@ def claim_job(db):
         return None
     job.state = "running"
     job.attempts += 1
-    job.lease_until = stamp + timedelta(seconds=max(60, settings.llm_timeout_seconds + 30))
+    # Transcript extraction may use a bounded 180s multi-chunk budget.
+    job.lease_until = stamp + timedelta(seconds=max(210, settings.llm_timeout_seconds + 30))
     job.lease_token = uid()
     result = job.id, job.lease_token
     db.commit()
@@ -133,12 +134,18 @@ def run_once(session_factory=SessionLocal, extractor=None):
                     in {
                         "AI_UNAVAILABLE",
                         "AI_TIMEOUT",
+                        "AI_PROVIDER_UNAVAILABLE",
                         "AI_INVALID_OUTPUT",
                         "FIXTURE_INPUT_NOT_ALLOWED",
+                        "TRANSCRIPT_CHUNK_LIMIT",
                     }
                     else "PROCESSING_FAILED"
                 )
-                job.state = "retry" if job.attempts < settings.job_max_attempts else "failed"
+                job.state = (
+                    "retry"
+                    if safe != "TRANSCRIPT_CHUNK_LIMIT" and job.attempts < settings.job_max_attempts
+                    else "failed"
+                )
                 job.error = safe
                 job.next_run = now() + timedelta(seconds=min(60, 2**job.attempts))
                 job.lease_until = None
@@ -146,11 +153,31 @@ def run_once(session_factory=SessionLocal, extractor=None):
     return True
 
 
-def main():
-    print("FOLLOWTHROUGH durable worker started (no raw source logging)", flush=True)
+def _worker_loop():
     while True:
-        if not run_once():
+        try:
+            worked = run_once()
+        except Exception:
+            worked = False
+        if not worked:
             time.sleep(settings.worker_poll_seconds)
+
+
+def main():
+    from concurrent.futures import ThreadPoolExecutor
+
+    concurrency = max(1, settings.worker_concurrency)
+    print(
+        f"FOLLOWTHROUGH durable worker started (concurrency={concurrency}, no raw source logging)",
+        flush=True,
+    )
+    if concurrency == 1:
+        _worker_loop()
+        return
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = [pool.submit(_worker_loop) for _ in range(concurrency)]
+        for future in futures:
+            future.result()
 
 
 if __name__ == "__main__":

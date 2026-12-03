@@ -3,6 +3,7 @@
 import json
 import re
 import time
+import unicodedata
 from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,7 @@ from app.db import (
     TaskEvidence,
     get_db,
 )
+from app.retrieval import fold_vi, rank_tasks_for_query
 from app.workflow import scoped
 
 router = APIRouter()
@@ -70,18 +72,26 @@ class AssistantAnswer(ModelAnswer):
     model_status: Literal["LIVE_AI"] = "LIVE_AI"
 
 
-def retrieve_context(db, workspace, project_id=None):
+def retrieve_context(db, workspace, project_id=None, *, question=None):
     if project_id:
         scoped(db, Project, project_id, workspace.id)
     query = select(Task).where(Task.workspace_id == workspace.id)
     if project_id:
         query = query.where(Task.project_id == project_id)
-    tasks = list(db.scalars(query.order_by(Task.updated_at.desc(), Task.id).limit(30)))
-    task_ids = [task.id for task in tasks]
-    people = {
-        person.id: person.display_name
+    all_tasks = list(db.scalars(query.order_by(Task.updated_at.desc(), Task.id).limit(200)))
+    people_map = {
+        person.id: person
         for person in db.scalars(select(Person).where(Person.workspace_id == workspace.id))
     }
+    people = {pid: person.display_name for pid, person in people_map.items()}
+    tasks = (
+        rank_tasks_for_query(
+            db, workspace.id, all_tasks, question, people_map, limit=30
+        )
+        if question and all_tasks
+        else all_tasks[:30]
+    )
+    task_ids = [task.id for task in tasks]
     evidence_rows = (
         db.execute(
             select(TaskEvidence.task_id, Evidence, SourceEvent)
@@ -144,6 +154,8 @@ def retrieve_context(db, workspace, project_id=None):
         "local_date": datetime.now(ZoneInfo(workspace.timezone)).date().isoformat(),
         "timezone": workspace.timezone,
         "bounded_context": True,
+        "total_tasks_in_scope": len(all_tasks),
+        "retrieved_task_count": len(tasks),
         "tasks": [
             {
                 "id": task.id,
@@ -329,13 +341,65 @@ def model_answer(question, context, *, transport=None):
     raise HTTPException(503, "AI_RESPONSE_INVALID")
 
 
+_EMPTY_ANSWER_MARKERS = (
+    "khong co",
+    "chua co",
+    "hien chua",
+    "chua ghi nhan",
+    "khong tim thay",
+    "0 cong viec",
+    "none",
+    "no blocked",
+    "no overdue",
+    "no tasks",
+    "nothing",
+)
+
+
+def _verified_empty_set_answer(
+    question: str, retrieved: dict, answer: ModelAnswer, dropped: int
+) -> bool:
+    """Allow an honest empty-set reply with citations=[] only when the queried subset is verified empty."""
+    if dropped or answer.citations:
+        return False
+    ans_fold = fold_vi(answer.answer)
+    if not any(marker in ans_fold for marker in _EMPTY_ANSWER_MARKERS):
+        return False
+    tasks = retrieved.get("tasks", [])
+    if not tasks:
+        return True
+    q_fold = fold_vi(question)
+    local_date = retrieved.get("local_date", "")
+    if any(tok in q_fold for tok in ("bi chan", "dang vuong", "cho nguoi khac", "blocked", "vuong")):
+        return not any(t.get("status") == "blocked" for t in tasks)
+    if any(tok in q_fold for tok in ("qua han", "tre han", "overdue")):
+        return not any(
+            t.get("status") not in {"done", "cancelled"}
+            and t.get("due_date")
+            and t["due_date"] < local_date
+            for t in tasks
+        )
+    if any(tok in q_fold for tok in ("da xong", "hoan thanh", "done", "completed")):
+        return not any(t.get("status") == "done" for t in tasks)
+    if any(tok in q_fold for tok in ("doi han", "doi deadline", "thay doi han", "deadline")):
+        return not any(
+            ev.get("operation") in {"PATCH", "MANUAL_PATCH"}
+            and isinstance(ev.get("patch"), dict)
+            and "due_date" in ev["patch"]
+            for ev in retrieved.get("history", [])
+        )
+    if any(tok in q_fold for tok in ("quyet dinh", "da chot", "decision")):
+        return len(retrieved.get("decisions", [])) == 0
+    return False
+
+
 def ask_workspace(db, context, body, *, transport=None):
     if not body.consent_to_process:
         raise HTTPException(403, "CONSENT_REQUIRED")
     if not settings.llm_configured:
         raise HTTPException(503, "AI_UNAVAILABLE")
     retrieved, task_ids, evidence_pairs = retrieve_context(
-        db, context["workspace"], body.project_id
+        db, context["workspace"], body.project_id, question=body.question
     )
     answer = model_answer(body.question, retrieved, transport=transport)
     supported = [
@@ -352,6 +416,14 @@ def ask_workspace(db, context, body, *, transport=None):
     if dropped:
         unknowns = unknowns[:18] + ["Đã bỏ trích dẫn không khớp dữ liệu trong không gian hiện tại."]
     if not supported:
+        if _verified_empty_set_answer(body.question, retrieved, answer, dropped):
+            total_scope = retrieved.get("total_tasks_in_scope", 0)
+            shown = len(retrieved.get("tasks", []))
+            if total_scope > shown and not unknowns:
+                unknowns = [
+                    f"Ngữ cảnh giới hạn trong {shown}/{total_scope} công việc phù hợp nhất của phạm vi đã chọn."
+                ]
+            return AssistantAnswer(answer=answer.answer, citations=[], unknowns=unknowns)
         # Unsupported prose cannot be returned as a grounded workspace fact.
         return AssistantAnswer(
             answer="Chưa có đủ trích dẫn hợp lệ để trả lời từ dữ liệu hiện có. Hãy mở công việc hoặc cung cấp thêm nguồn đã được phép.",
@@ -360,8 +432,6 @@ def ask_workspace(db, context, body, *, transport=None):
             + ["Không có trích dẫn công việc hợp lệ trong câu trả lời của mô hình."],
         )
     text = answer.answer
-    import unicodedata
-
     question = "".join(
         char
         for char in unicodedata.normalize("NFD", body.question.casefold())

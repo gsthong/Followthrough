@@ -2,6 +2,7 @@
 
 import secrets
 from datetime import timedelta
+from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -20,6 +21,8 @@ class WorkspaceCreate(BaseModel):
     project_name: str = Field(min_length=1, max_length=160)
     admin_name: str = Field(min_length=1, max_length=120)
     timezone: str = "Asia/Ho_Chi_Minh"
+    # showcase: a live connector workspace judges join by code; members confirm new tasks.
+    kind: Literal["operator", "showcase"] = "operator"
 
 
 @router.post("/v1/workspaces", status_code=201)
@@ -35,7 +38,9 @@ def create_workspace(
         raise HTTPException(422, "INVALID_TIMEZONE") from None
     if not all(value.strip() for value in (body.name, body.project_name, body.admin_name)):
         raise HTTPException(422, "INVALID_WORKSPACE")
-    workspace = Workspace(name=body.name.strip(), timezone=body.timezone, synthetic=False)
+    workspace = Workspace(
+        name=body.name.strip(), timezone=body.timezone, synthetic=False, kind=body.kind
+    )
     db.add(workspace)
     db.flush()
     project = Project(workspace_id=workspace.id, name=body.project_name.strip())

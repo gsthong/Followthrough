@@ -1,0 +1,29 @@
+# Release verification log — 2026-11-30 (target submission 2026-12-03)
+
+## Executed, not planned
+- FullAPI/Postgresbeforelastsmallfixes:141passed1warning13.97s; workerstopped/restored, noDBdrops.
+- Backendisolated137passed4PGdeselected12.71s; ASR4tests0.68s; Ruffclean.
+- Connectors65passed3.69s; SlackSocket/Discordbridge/automation14passed4.72s; no liveconnectorcalls.
+- Newcontextbudgetregression+extraction20passed0.32s.64KiBcontextboundcurrent-sourcepreserved,100personcap; history/sourcecopytrimmingdoesnotmutatememory. Notprovenlatencyimprovement.
+- Discordfeedback/provenanceP0fixes5passed1.54s: joblock+durableintent+stable25charnonce; forwarded/webhookmetadataretained. Notrealproviderconcurrencyproof.
+- ActualmodelsmallrequestHTTP2006.25s.
+- ActualmeetingBCD→TEFcustom(nonfixture)2jobsPASSNov30:UUID036e5879-fbb2-4cf0-bdbe-731e70797ecbownerretained,CREATEv1→PATCHv2,evidence2→3,62.24/35.79sec. Realmodel,not150eventbenchmark.
+- ActualgraphsmokePASS dependencyblocked→prerequisitedone→readywithhistory.
+- ActualASRappuploadpublicJFKWAVHTTP2003.08secLIVE_ASR;temporaryfixturemissinginitialattemptrecreatedfromlicensedrepoFLAC,notappbug. EnglishfixtureonlynotVietnamesequality.
+- Dependency-audit0knownfindingslatestactualenv.
+
+## Browser regression failures transparently tracked
+Initial46suite:37pass7fail2liveSkipped.2oldintegrationUNAVAILABLEassertionsinvalidnowmodelconfigured;4graphmockreasonfixturesusedrawlabelwhileUItranslated;1desktopfixturetimeout45sec. Focusedrerunmobilepass/desktopglobal60sbudgetexhaustedafter4steps. Updatedonlytestscenario budget120s(keepingperjob45), exactcombobox/Inboxreadywait; fullrerunrequired. LeadPGworkerstopandlaterAPIrebuildoverlappedruns; interruptedrunsnotcountedasgreen,stablefinalrunpending.
+
+## Live platforms / cloud
+AllSlackApp/Bot,DiscordBot,TelegramBot,TrelloTokenchecksABSENT. Cannotclaiminstalledliveintegrationorvideoconnectors. Userneedsauthorizedtestapps/tokens/permissionssecurelyconfigured. PublicoldreleaseHTTPS200/TLSverified,latestreleaseAWSdeploymentblockedSSHbanner-timeoutfrom185.183.34.167notallowedbypreviousSSHrule117.5.143.190/32. NoAWSnetworkchangesperformed. LLM/ASRreverseSSHtunnellostearlier,oldcloudAIavailabilitynotverifiednow.
+
+## Final stable acceptance (Nov30)
+- FinalentirebackendwithPostgres144passed1warning11.40s;workerrestored, no provider calls.
+- Finaldefaultbrowser46enumerated:44passed2explicitlive-skipped,1.9min;typecheckPASS. Worker/API/webstable, no assertionxfail. Desktop/mobilefixture16.6/17.0s.
+- Correctedactualintegrationcardproviderlabels verified; no3TrellocardsmasqueradingDiscord/Telegram.
+- Finaldependency-audit0known;currentappRuffclean.
+- FinalactualvideoNov30completedtrue129.960sec,H2641440x1000,2556483bytes,noaudio,1xspeed. RealCPUASR+5DEMO_FIXTUREcanonicalevents+source/history/undo+actualworkflowgraphview,0LLMcalls; no liveSlack/Discordclaim. ffprobe/provenanceverified, finalMP4copiedseparatelyignoredGit.
+
+## Next acceptance
+Freezeexactsource,finalfullAPI/Postgres+browser46(defaultlive2skipped)greenunderstableworkers;finalvideoactualproductunder180secwithmodeclear. PR/privatepushaftersecretscan. AWSupdatedonlyafterownerrestoresnarrowSSHruleandactualexternalchecks. Nofeatureadditionwhilegatesred.

@@ -101,7 +101,11 @@ def test_fixture_lifecycle_one_canonical_id_with_evidence_history(client, databa
     assert undo.json()["status"] == "blocked"
 
 
-def test_unconfigured_custom_input_no_fake_success(client, database):
+def test_unconfigured_custom_input_no_fake_success(client, database, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "llm_api_key", settings.llm_api_key.__class__(""))
+    monkeypatch.setattr(settings, "llm_model", "")
     _, payload = database
     response = client.post(
         "/v1/ingest/text",

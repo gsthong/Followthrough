@@ -26,6 +26,11 @@ from app.schemas import Extraction, IngestInput
         ("trước 28/11", "2026-11-28"),
         ("trước ngày 30/11/2026", "2026-11-30"),
         ("2026-12-03", "2026-12-03"),
+        ("T6", "2026-11-27"),
+        ("t2 tuần sau", "2026-11-30"),
+        ("EOD", "2026-11-26"),
+        ("chiều nay", "2026-11-26"),
+        ("15/01", "2027-01-15"),
         ("cuối tuần", None),
         ("31/11", None),
     ],
@@ -101,6 +106,32 @@ def test_malformed_provider_output_retry_bounded(configured):
     with pytest.raises(ValueError, match="AI_INVALID_OUTPUT"):
         extract_live(source(), [], [], transport=httpx.MockTransport(handler))
     assert len(seen) == 2
+
+
+def test_provider_timeout_is_safe_category_without_extra_calls(configured):
+    calls = []
+
+    def timeout(request):
+        calls.append(request)
+        raise httpx.ReadTimeout("SYNTHETIC_PRIVATE_PROVIDER_DETAILS", request=request)
+
+    with pytest.raises(ValueError) as error:
+        extract_live(source(), [], [], transport=httpx.MockTransport(timeout))
+    assert str(error.value) == "AI_TIMEOUT"
+    assert len(calls) == 1
+
+
+def test_provider_http_failure_is_safe_category_without_extra_calls(configured):
+    calls = []
+
+    def unavailable(request):
+        calls.append(request)
+        return httpx.Response(503, json={"error": "SYNTHETIC_PRIVATE_PROVIDER_DETAILS"})
+
+    with pytest.raises(ValueError) as error:
+        extract_live(source(), [], [], transport=httpx.MockTransport(unavailable))
+    assert str(error.value) == "AI_PROVIDER_UNAVAILABLE"
+    assert len(calls) == 1
 
 
 def test_unsupported_enums_rejected():

@@ -1,0 +1,23 @@
+# Submission release acceptance — target Thursday2026-12-03
+
+Freeze new features. Fix only reproduced workflow blockers, incorrect results, unsafe data loss or deployment failures. Passing mocks is not successful liveintegration.
+
+## Current release sources
+Branchfeat/workflow-graph4dac609 contains stackedPR4→PR3Discord→PR2navigation. These must merge/rebase in order before declaringfollowthroughreleaseupdated. CurrentAWSservesolderreleaseee3e77c;HTTPS200/TLSvalidcheckedNov30butSSHtimesoutfromsource185.183.34.167(previousallowrule117.5.143.190/32). No updatedAWSdeployclaim.
+
+## Required gates / exact status
+- Fullbackend/Postgres:141passed1deprecationwarning13.97s before smallreleasefixes. LatestcontextbudgettestplusDiscorddelivery/forwardedprovenancefixesrequirererun.
+- Connectors65passed3.69s; SlackSocket/Discordbridge/automation14passed4.72s. SDKconstructors/callbackregistrationofflineverified,notliveconnect.
+- ASR4servicetestsPASS0.68s; actualaudioAPI+modelsmokebeingrerun. TinyCPUEnglishfixtureproofnotVietnamesequalitybenchmark.
+- Fullbrowserinitial37passed7failed2liveSkippedof46:2staleliteralUNAVAILABLEassertions,4mockreasontranslationfixtures,and1desktopfixturejobtimeout. Testexpectationsbeingcorrected; fixturetimeoutmustrerunwithworkeruninterruptedbeforeclassify. No failurehidden.
+- LivemodelsmallrequestHTTP2006.25sNov30; actualBCD→TEFmeetingcorrectionrerunningserial,maximum2newjobs, nofakefixture. OutputmustretainUUID/owner/sourcehistory.
+- Modelcontextbounded64KiBserialized/currentinputpreserved,100peoplemax; no response/latencyimprovementclaimwithoutmeasurements. Oneofflinecontextbudgetregressionretained.
+
+## External integration gates
+AllcurrentSlackApp/Bot,DiscordBot,TelegramBot,TrelloTokenpresencechecksABSENT. Needauthorizedtestworkspace/serverandtokensstoredignored.env(serveronly). CannotcompleteactualSlack/Discord/Trellolivegateorrecordliveconnectorvideowithoutownerconfiguration. No personal-accountscrapingorbotfakeUI.
+
+## Deployment prerequisite for owner
+AWSsecuritygroupSSH22 add185.183.34.167/32 only,not0.0.0.0/0. ThenleadcanSSHverify,pulltestedrelease/build,restartonlyFOLLOWTHROUGH,runexternalbrowserandHTTPSchecks. Existingpublicwebnotdown. Currentmodel/ASRreverseSSHtunnellost;cloudaiprocessingnotverifieduntilrestoredorcloudproviderconfigured. Localproviderkeyneverpublished.
+
+## Final deliverables
+ActualMP4<=180sec onfinalrelease,labelCPUASR/liveAI/fixture/connectorshonestly; previous129.92srecordisrealCPUASR+DEMO_FIXTURE,noaudio,noliveSlackproof. FinalA4guideURL/contact,PPTPDF<=10slides,sourceZIPwithlock/migrations/docsandsecret-scan. Do notinventusersurvey,accuracy/cost,remoteCIresultsorpublicindependent24/7AIavailability.

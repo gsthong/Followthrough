@@ -5,14 +5,17 @@ never blindly resend a notice whose remote outcome is unknown.
 """
 
 import asyncio
+import json
 import os
 from datetime import UTC, datetime
+from urllib.parse import urlencode, urlsplit
 
 from sqlalchemy import select
 
 from app import trello_routes
 from app.db import (
     ChannelRoute,
+    ExternalMapping,
     IntegrationConnection,
     Job,
     Person,
@@ -45,6 +48,13 @@ def _interval(config):
     return max(60, value)
 
 
+def _notify_interval(config, workspace):
+    value = config.get("notify_cooldown_seconds")
+    if not isinstance(value, bool) and isinstance(value, int):
+        return max(5, min(3600, value))
+    return 5 if getattr(workspace, "kind", None) == "showcase" else 60
+
+
 def slack_client():
     from followthrough_connectors.slack import SlackClient
 
@@ -56,6 +66,8 @@ def _feedback(db, job, source):
     """IDs and current state only; never echo raw chats, titles or private URLs."""
     result = job.result or {}
     lines = []
+    pending_proposal = None
+    trello_url = None
     for model, key, label in (
         (Task, "task_ids", "Công việc"),
         (Proposal, "proposal_ids", "Đề xuất"),
@@ -76,13 +88,26 @@ def _feedback(db, job, source):
             if row:
                 state = row.status
                 lines.append(f"{label} {row.id}: {state}")
+                if model is Proposal and state == "pending" and pending_proposal is None:
+                    pending_proposal = row
+                if model is Task and trello_url is None:
+                    mapping = db.scalar(
+                        select(ExternalMapping).where(
+                            ExternalMapping.task_id == row.id,
+                            ExternalMapping.workspace_id == source.workspace_id,
+                            ExternalMapping.provider == "trello",
+                        )
+                    )
+                    if mapping and mapping.external_url:
+                        parsed_url = urlsplit(mapping.external_url)
+                        if parsed_url.scheme == "https" and parsed_url.hostname == "trello.com":
+                            trello_url = mapping.external_url
     if not lines:
         return None
     # Channel deep link; exact source identity stays in thread_ts and displayed source ID.
     team = source.data.get("slack_team_id")
     if not isinstance(team, str) or not team.isalnum():
         return None
-    from urllib.parse import urlencode
 
     evidence_url = "https://slack.com/app_redirect?" + urlencode(
         {
@@ -90,6 +115,48 @@ def _feedback(db, job, source):
             "channel": source.channel_id,
         }
     )
+    elements = [
+        {
+            "type": "button",
+            "text": {"type": "plain_text", "text": "Nguồn bằng chứng"},
+            "url": evidence_url,
+        }
+    ]
+    if pending_proposal is not None:
+        action_value = json.dumps(
+            {
+                "proposal_id": pending_proposal.id,
+                "expected_version": pending_proposal.expected_version,
+            },
+            separators=(",", ":"),
+        )
+        if len(action_value) <= 2000:
+            elements.extend(
+                [
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Duyệt"},
+                        "style": "primary",
+                        "action_id": "followthrough_accept",
+                        "value": action_value,
+                    },
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Bỏ qua"},
+                        "style": "danger",
+                        "action_id": "followthrough_reject",
+                        "value": action_value,
+                    },
+                ]
+            )
+    if trello_url and len(elements) < 5:
+        elements.append(
+            {
+                "type": "button",
+                "text": {"type": "plain_text", "text": "Mở Trello"},
+                "url": trello_url,
+            }
+        )
     text = "FOLLOWTHROUGH đã xử lý nguồn; trạng thái hiện tại:\n" + "\n".join(lines)
     return {
         "channel": source.channel_id,
@@ -99,16 +166,7 @@ def _feedback(db, job, source):
         "unfurl_media": False,
         "blocks": [
             {"type": "section", "text": {"type": "plain_text", "text": text}},
-            {
-                "type": "actions",
-                "elements": [
-                    {
-                        "type": "button",
-                        "text": {"type": "plain_text", "text": "Nguồn bằng chứng"},
-                        "url": evidence_url,
-                    }
-                ],
-            },
+            {"type": "actions", "elements": elements},
         ],
     }
 
@@ -233,7 +291,12 @@ async def run_once(factory=SessionLocal, now_fn=now):
                     ChannelRoute.enabled.is_(True),
                 )
             )
-            if not route or not _due(connection.config, "last_notification_at", stamp):
+            if not route or not _due(
+                connection.config,
+                "last_notification_at",
+                stamp,
+                _notify_interval(connection.config, workspace),
+            ):
                 continue
             payload = _feedback(db, job, source)
             if payload is None:
@@ -287,6 +350,21 @@ async def _periodic_loop():
     while True:
         try:
             await run_once()
+            from app.calendar_sync import enqueue_project
+            from app.calendar_sync import run_once as calendar_once
+
+            with SessionLocal() as db:
+                for connection in db.scalars(
+                    select(IntegrationConnection)
+                    .where(
+                        IntegrationConnection.provider == "google_calendar",
+                        IntegrationConnection.status == "connected",
+                    )
+                    .limit(20)
+                ):
+                    enqueue_project(db, connection)
+                db.commit()
+            await calendar_once()
         except Exception:
             pass
         await asyncio.sleep(3)

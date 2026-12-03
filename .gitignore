@@ -23,3 +23,5 @@ submission/*.mp4
 followthrough/submission/*.zip
 followthrough/submission/*.mp4
 followthrough/submission/recordings/
+# Private operator sessions and integration handshakes.
+followthrough/.cache/

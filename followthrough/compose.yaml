@@ -17,6 +17,8 @@ services:
       retries: 20
     restart: unless-stopped
   api:
+    volumes:
+      - followthrough_google:/run/followthrough-google
     build:
       context: ..
       dockerfile: followthrough/apps/api/Dockerfile
@@ -82,6 +84,8 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
   automation:
+    volumes:
+      - followthrough_google:/run/followthrough-google
     image: followthrough-api:latest
     env_file:
       - path: .env
@@ -116,6 +120,24 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+  discord:
+    profiles: [messenger]
+    image: followthrough-api:latest
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://followthrough:${POSTGRES_PASSWORD:-localdev}@db:5432/followthrough
+    command: ["/app/followthrough/apps/api/.venv/bin/python", "-m", "app.discord_bot"]
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
   web:
     build:
       context: ./apps/web
@@ -135,4 +157,5 @@ services:
       - no-new-privileges:true
     cap_drop: [ALL]
 volumes:
+  followthrough_google:
   followthrough_db:

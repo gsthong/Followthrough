@@ -1,15 +1,18 @@
 """Bounded structured LLM extraction and deterministic anchored date resolution."""
 
+import calendar
 import json
 import re
 import time
 from datetime import UTC, date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.chunking import merge_chunk_extractions, split_transcript_chunks
 from app.config import settings
 from app.schemas import Extraction
 
@@ -59,18 +62,44 @@ def is_trivial_chitchat(text: str) -> bool:
     return bool(_TRIVIAL_ACK_RE.fullmatch(stripped))
 
 
+def _anchor_date(occurred_at, timezone) -> date:
+    anchored = occurred_at.replace(tzinfo=UTC) if occurred_at.tzinfo is None else occurred_at
+    return anchored.astimezone(ZoneInfo(timezone)).date()
+
+
+_TIME_PREFIX_RE = re.compile(
+    r"^(?:(?:vào|trước|lúc|đến|chậm nhất)\s+)?"
+    r"\d{1,2}(?::\d{2}|h\d{0,2}|g\d{0,2})"
+    r"(?:\s*(?:am|pm|sáng|trưa|chiều|tối))?"
+    r"(?:\s+(?:ngày|vào|trước|lúc))?\s+",
+    re.IGNORECASE,
+)
+
+
 def resolve_date(raw, occurred_at, timezone):
     if not raw:
         return None, []
-    anchored = occurred_at.replace(tzinfo=UTC) if occurred_at.tzinfo is None else occurred_at
-    anchor = anchored.astimezone(ZoneInfo(timezone)).date()
+    anchor = _anchor_date(occurred_at, timezone)
     normalized = re.sub(r"\s+", " ", raw.strip().casefold())
-    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", normalized)
+    stripped_time = _TIME_PREFIX_RE.sub("", normalized).strip()
+    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", stripped_time)
     if cleaned in {"mai", "ngày mai", "tomorrow"}:
         return (anchor + timedelta(days=1)).isoformat(), []
-    if cleaned in {"hôm nay", "today", "trong ngày hôm nay"}:
+    if cleaned in {
+        "hôm nay",
+        "today",
+        "trong ngày hôm nay",
+        "chiều nay",
+        "tối nay",
+        "cuối ngày",
+        "cuối ngày hôm nay",
+        "eod",
+    }:
         return anchor.isoformat(), []
-    if cleaned in {"ngày mốt", "ngày kia", "mốt", "kia"} or normalized in {"ngày mốt", "ngày kia"}:
+    if cleaned in {"ngày mốt", "ngày kia", "mốt", "kia"} or stripped_time in {
+        "ngày mốt",
+        "ngày kia",
+    }:
         return (anchor + timedelta(days=2)).isoformat(), []
     if cleaned in {"hôm qua", "yesterday"}:
         return (anchor - timedelta(days=1)).isoformat(), []
@@ -80,7 +109,7 @@ def resolve_date(raw, occurred_at, timezone):
         if 1 <= days <= 60:
             return (anchor + timedelta(days=days)).isoformat(), []
     weekday_match = re.fullmatch(
-        r"(?:thứ\s*(hai|2|ba|3|tư|4|năm|5|sáu|6|bảy|7)|(chủ nhật|cn))(?:\s+(?:tuần này|này|tới|tuần tới|tuần sau))?",
+        r"(?:(?:thứ\s*|t)(hai|2|ba|3|tư|4|năm|5|sáu|6|bảy|7)|(chủ nhật|cn))(?:\s+(?:tuần này|này|tới|tuần tới|tuần sau))?",
         cleaned,
     )
     if weekday_match:
@@ -94,12 +123,16 @@ def resolve_date(raw, occurred_at, timezone):
                 delta = 7
             return (anchor + timedelta(days=delta)).isoformat(), []
     match = re.fullmatch(
-        r"(?:(?:trước|ngày|hạn|vào)\s+)*(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", normalized
+        r"(?:(?:trước|ngày|hạn|vào)\s+)*(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", stripped_time
     )
     if match:
         day, month, year = match.groups()
         try:
-            return date(int(year or anchor.year), int(month), int(day)).isoformat(), []
+            resolved_year = int(year) if year else anchor.year
+            candidate = date(resolved_year, int(month), int(day))
+            if year is None and (anchor - candidate).days > 180:
+                candidate = date(anchor.year + 1, int(month), int(day))
+            return candidate.isoformat(), []
         except ValueError:
             pass
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", cleaned):
@@ -110,21 +143,73 @@ def resolve_date(raw, occurred_at, timezone):
     return None, [f"Cần làm rõ thời hạn: {raw[:120]}"]
 
 
-def extract_live(source, people, tasks, transport=None, memory=None):
-    if not settings.llm_configured:
-        raise ValueError("AI_UNAVAILABLE")
-    parsed = urlsplit(settings.llm_base_url)
-    if (
-        parsed.scheme not in {"https", "http"}
-        or not parsed.netloc
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
-        raise ValueError("INVALID_PROVIDER_CONFIG")
-    if is_trivial_chitchat(source.text):
-        return Extraction(items=[], decisions=[], ignored=1)
+_VI_DAY_LABELS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
+
+
+def _format_option(target: date, prefix: str = "") -> dict[str, str]:
+    day_name = _VI_DAY_LABELS[target.weekday()]
+    label = (
+        f"{prefix}{day_name} ({target.strftime('%d/%m')})"
+        if prefix
+        else f"{day_name} ({target.strftime('%d/%m')})"
+    )
+    return {"label": label, "due_date": target.isoformat()}
+
+
+def suggest_date_options(raw, occurred_at, timezone) -> list[dict[str, str]]:
+    """Suggest concrete candidate due dates for ambiguous Vietnamese temporal phrases."""
+    if not raw:
+        return []
+    anchor = _anchor_date(occurred_at, timezone)
+    normalized = re.sub(r"\s+", " ", raw.strip().casefold())
+    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", normalized)
+    week_monday = anchor - timedelta(days=anchor.weekday())
+    next_monday = week_monday + timedelta(days=7)
+
+    if cleaned in {"cuối tuần", "cuối tuần này"}:
+        sat = week_monday + timedelta(days=5)
+        sun = week_monday + timedelta(days=6)
+        return [_format_option(d) for d in (sat, sun) if d >= anchor]
+    if cleaned in {"cuối tuần sau", "cuối tuần tới"}:
+        return [
+            _format_option(next_monday + timedelta(days=5)),
+            _format_option(next_monday + timedelta(days=6)),
+        ]
+    if cleaned in {"đầu tuần", "đầu tuần này", "đầu tuần sau", "đầu tuần tới"}:
+        base = week_monday if ("tuần này" in cleaned and anchor.weekday() == 0) else next_monday
+        return [_format_option(base), _format_option(base + timedelta(days=1))]
+    if cleaned in {"giữa tuần", "giữa tuần này", "giữa tuần sau", "giữa tuần tới"}:
+        base = (
+            next_monday
+            if ("sau" in cleaned or "tới" in cleaned or anchor.weekday() > 3)
+            else week_monday
+        )
+        return [
+            _format_option(d)
+            for d in (base + timedelta(days=2), base + timedelta(days=3))
+            if d >= anchor
+        ]
+    if cleaned in {"tuần sau", "tuần tới"}:
+        return [
+            _format_option(next_monday, "Đầu tuần sau — "),
+            _format_option(next_monday + timedelta(days=4), "Cuối tuần sau — "),
+        ]
+    if cleaned in {"cuối tháng", "cuối tháng này"}:
+        last_day = date(
+            anchor.year, anchor.month, calendar.monthrange(anchor.year, anchor.month)[1]
+        )
+        # Find last Friday <= last_day
+        offset_to_fri = (last_day.weekday() - 4) % 7
+        last_fri = last_day - timedelta(days=offset_to_fri)
+        opts = []
+        if last_fri >= anchor and last_fri != last_day:
+            opts.append(_format_option(last_fri, "Thứ Sáu cuối tháng — "))
+        opts.append(_format_option(last_day, "Ngày cuối tháng — "))
+        return opts
+    return []
+
+
+def _extract_single_chunk(source, people, tasks, *, transport=None, memory=None, deadline=None):
     context = {
         "source": {
             "id": source.id,
@@ -134,7 +219,9 @@ def extract_live(source, people, tasks, transport=None, memory=None):
             "timezone": source.timezone,
             "project_id": source.project_id,
         },
-        "people": [{"id": p.id, "name": p.display_name, "aliases": p.aliases} for p in people],
+        "people": [
+            {"id": p.id, "name": p.display_name, "aliases": p.aliases} for p in people[:100]
+        ],
         "task_shortlist": [
             {
                 "id": t.id,
@@ -147,7 +234,28 @@ def extract_live(source, people, tasks, transport=None, memory=None):
             for t in tasks
         ],
     }
-    context["conversation_memory"] = memory or {"sources": [], "task_history": []}
+    context["conversation_memory"] = {**(memory or {"sources": [], "task_history": []})}
+    context["conversation_memory"]["sources"] = list(
+        context["conversation_memory"].get("sources", [])
+    )
+    context["conversation_memory"]["task_history"] = list(
+        context["conversation_memory"].get("task_history", [])
+    )
+    # Keep current source intact; bound retrieved context to avoid unbounded latency/token cost.
+    budget = 64 * 1024
+    for section, key in (
+        (context["conversation_memory"], "task_history"),
+        (context["conversation_memory"], "sources"),
+        (context, "task_shortlist"),
+        (context, "people"),
+    ):
+        while (
+            section[key]
+            and len(json.dumps(context, ensure_ascii=False, default=str).encode()) > budget
+        ):
+            section[key].pop(0 if key in {"task_history", "sources"} else -1)
+    if len(json.dumps(context, ensure_ascii=False, default=str).encode()) > budget:
+        raise ValueError("AI_CONTEXT_LIMIT")
     payload = {
         "model": settings.llm_model,
         "temperature": 0,
@@ -174,11 +282,13 @@ def extract_live(source, people, tasks, transport=None, memory=None):
             Extraction.model_json_schema()
         )
 
-    deadline = time.monotonic() + settings.llm_timeout_seconds
+    effective_deadline = (
+        deadline if deadline is not None else (time.monotonic() + settings.llm_timeout_seconds)
+    )
     client, should_close = _http_client(transport)
     try:
         for attempt in range(2):
-            remaining = deadline - time.monotonic()
+            remaining = effective_deadline - time.monotonic()
             if remaining <= 0:
                 raise ValueError("AI_TIMEOUT")
             try:
@@ -199,7 +309,7 @@ def extract_live(source, people, tasks, transport=None, memory=None):
                     body = bytearray()
                     for chunk in response.iter_bytes():
                         body.extend(chunk)
-                        if len(body) > 128 * 1024 or time.monotonic() > deadline:
+                        if len(body) > 128 * 1024 or time.monotonic() > effective_deadline:
                             raise ValueError("AI_OUTPUT_LIMIT")
                 content = json.loads(body)["choices"][0]["message"]["content"]
                 extraction = Extraction.model_validate_json(content)
@@ -208,6 +318,10 @@ def extract_live(source, people, tasks, transport=None, memory=None):
                     values = item.patch.model_dump(exclude_none=True, exclude_unset=True)
                     item.patch = type(item.patch).model_validate(values)
                 return extraction
+            except httpx.TimeoutException:
+                raise ValueError("AI_TIMEOUT") from None
+            except httpx.HTTPError:
+                raise ValueError("AI_PROVIDER_UNAVAILABLE") from None
             except (ValueError, KeyError, IndexError):
                 if attempt:
                     raise ValueError("AI_INVALID_OUTPUT") from None
@@ -221,3 +335,47 @@ def extract_live(source, people, tasks, transport=None, memory=None):
         if should_close:
             client.close()
     raise ValueError("AI_INVALID_OUTPUT")
+
+
+def extract_live(source, people, tasks, transport=None, memory=None):
+    if not settings.llm_configured:
+        raise ValueError("AI_UNAVAILABLE")
+    parsed = urlsplit(settings.llm_base_url)
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not parsed.netloc
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("INVALID_PROVIDER_CONFIG")
+    if is_trivial_chitchat(source.text):
+        return Extraction(items=[], decisions=[], ignored=1)
+
+    chunks = split_transcript_chunks(source.text)
+    if len(chunks) == 1:
+        return _extract_single_chunk(source, people, tasks, transport=transport, memory=memory)
+
+    overall_budget = min(180.0, max(float(settings.llm_timeout_seconds), 30.0 * len(chunks)))
+    deadline = time.monotonic() + overall_budget
+    chunk_results: list[tuple] = []
+    for chunk in chunks:
+        chunk_source = SimpleNamespace(
+            id=source.id,
+            text=chunk.text,
+            actor_id=source.actor_id,
+            occurred_at=source.occurred_at,
+            timezone=source.timezone,
+            project_id=source.project_id,
+        )
+        extracted = _extract_single_chunk(
+            chunk_source,
+            people,
+            tasks,
+            transport=transport,
+            memory=memory if chunk.index == 0 else {"sources": [], "task_history": []},
+            deadline=deadline,
+        )
+        chunk_results.append((chunk, extracted))
+    return merge_chunk_extractions(chunk_results, source.text)

@@ -1,0 +1,20 @@
+# Submission release verification and reproduced blocker fixes
+
+Target Thursday2026-12-03. No new feature expansion. Stacked on workflowgraphPR4 (afterPR3/PR2); AWSnewdeploymentblockedownerSSHrule.
+
+## Actual faults fixed
+- Integration UI labeled Discord/Telegram as Trello because ternary default assumedonly2providers. Correct actualprovider-name map; browser truth assertions now requireexactonecard/headingperprovider.
+- Discord resultdelivery lackedrowclaim; two workers couldsend samejob. Lock/reloadrowbeforeintentcommit, stable25charnonce; forward/webhookprovenancepreservedthroughmaintainedSDKcallback.
+- Extractioncontextcouldgrowwithunboundedpeople/historypayloads.64KiBserializedretrievedcontextbudget/100people, currentinputpreserved, trimcopiesnotcanonicalmemory. No claimmeasuredperformancegain.
+- Slackmanifestscopeschannels:read/users:readrequiredbyenrollmentreadhandshakewereabsent; added. SocketModeownerapp/tokenstillrequired.
+
+## Test corrections not product fixes
+- OldUNAVAILABLEliteralassumednoproviderafterliveconfiguration; assertactualreadiness/providerstatusinstead.
+- Graphsimulatedfixturesusedrawhumanlabelnotserverenum; correctedrealenum+translatedexpectedcopy.
+-5stepfixturetestglobal60sbudgetinsufficientunderfullsuite;120sglobalwithperjob45unchanged, exactcomboboxandInboxreadywait. Noassertionweakening, alljobssuccessrequired.
+
+## Observed evidence
+Fullbackend141passedincluding4realPostgresbeforelastfixes;targetedcontext/extraction20pass,Discordrelease/bridge5pass,connectors65pass,ASR4pass,Ruffclean/dependencyaudit0known. ActualNov30meetingBCD→TEFnonfixtureLIVE_AI2jobs62.24/35.79sec sameUUID/owner/evidencehistory; actualASRuploadpublicEnglishfixtureHTTP2003.08sec; actualgraphblocked→doneprereq→readyPASS. Final full backend144passedincluding4realPostgres1warning11.40s; full browser44passed2explicitlive-skipped1.9min onstableAPI8a13/web3eeb. Typecheck/Ruffclean. Newartifact refresh awaited separately, no redtestssuppressed.
+
+## External boundaries
+TokensforallSlack/Discord/Telegram/Trelloabsent, no liveinstall or externalcard proof. PublicoldAWSHTTPS200 butSSHtimeoutsource185.183.34.167requiresownerSecurityGroup22/32 update. No publicupdatedeploymentclaimed. LiveAI/ASRlocaltestsare notremote24/7cloudavailability. VideoexistingrealCPUASR+DEMO_FIXTURE129.92snotliveconnectorclaim.

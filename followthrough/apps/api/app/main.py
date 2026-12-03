@@ -1,12 +1,13 @@
 """Authenticated canonical hub. Production migrations run explicitly before startup."""
 
 import asyncio
+import ipaddress
 import logging
 import secrets
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -17,9 +18,11 @@ from followthrough_connectors.slack import make_slack_router
 from sqlalchemy import select, text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.analytics import router as analytics_router
 from app.assistant import router as assistant_router
 from app.audio import router as audio_router
 from app.auth import create_demo, current, session_payload, token_hash
+from app.calendar_routes import router as calendar_router
 from app.config import settings
 from app.db import (
     Decision,
@@ -36,11 +39,17 @@ from app.db import (
     get_db,
     now,
 )
+from app.dependency_routes import router as dependency_router
+from app.discord_bot import router as discord_router
+from app.events_stream import router as events_stream_router
 from app.exports import router as exports_router
 from app.integration_bridge import SlackBridge
 from app.integration_bridge import router as slack_setup_router
+from app.invites import router as invites_router
 from app.minutes import router as minutes_router
+from app.ocr import router as ocr_router
 from app.operator_routes import router as operator_router
+from app.project_graph import router as project_graph_router
 from app.schemas import (
     AcceptInput,
     IngestInput,
@@ -56,11 +65,13 @@ from app.serialize import (
     evidence_json,
     job_json,
     proposal_json,
-    source_event_json,
+    source_events_json,
     task_detail,
     task_json,
+    tasks_json,
     workspace_json,
 )
+from app.team_brief import router as team_brief_router
 from app.telegram_bot import router as telegram_setup_router
 from app.trello_routes import router as trello_setup_router
 from app.workflow import create_task, mutate, scoped, undo
@@ -126,10 +137,43 @@ def safe_error(status, code, request_id):
     )
 
 
+def may_review(db, context, proposal):
+    from app.engine import may_review as rule
+
+    return rule(db, context["workspace"], context["person"], proposal)
+
+
+def is_demo(workspace):
+    """Seeded sample workspace: both flags, so a real workspace never inherits demo powers."""
+    return workspace.synthetic and workspace.kind == "demo"
+
+
+LOOPBACK = {"127.0.0.1", "::1"}
+
+
+def client_key(scope):
+    """Per-visitor rate-limit key. The API binds loopback behind the web proxy, so every request
+    arrives from 127.0.0.1; only then trust the proxy's X-FT-Client-IP (set from Caddy's XFF)."""
+    host = (scope.get("client") or ("unknown",))[0]
+    if host in LOOPBACK:
+        for name, value in scope.get("headers") or []:
+            if name == b"x-ft-client-ip":
+                try:
+                    return str(ipaddress.ip_address(value.decode("ascii").strip()))
+                except (UnicodeDecodeError, ValueError):
+                    break
+    return host
+
+
+SESSION_ISSUING_PATHS = {"/v1/sessions/demo", "/v1/workspaces/public", "/v1/join", "/v1/rejoin"}
+PUBLIC_WORKSPACES_PER_IP_PER_DAY = 60
+
+
 class Guard:
     def __init__(self, app):
         self.app = app
         self.requests = defaultdict(deque)
+        self.daily = defaultdict(int)
         self.active = 0
 
     async def __call__(self, scope, receive, send):
@@ -154,7 +198,7 @@ class Guard:
                 ]
             await send(message)
 
-        key = (scope.get("client") or ("unknown",))[0]
+        key = client_key(scope)
         stamp = time.monotonic()
         if len(self.requests) > 2048:
             self.requests = defaultdict(
@@ -163,9 +207,20 @@ class Guard:
         history = self.requests[key]
         while history and stamp - history[0] >= 60:
             history.popleft()
-        if scope["method"] == "POST" and scope["path"] == "/v1/sessions/demo":
+        if scope["method"] == "POST" and scope["path"] in SESSION_ISSUING_PATHS:
             if len(history) >= settings.demo_sessions_per_minute:
                 return await safe_error(429, "RATE_LIMIT", request_id)(scope, receive, safe_send)
+            if scope["path"] == "/v1/workspaces/public":
+                day = (key, datetime.now(UTC).date().isoformat())
+                if len(self.daily) > 4096:
+                    self.daily = defaultdict(
+                        int, {k: v for k, v in self.daily.items() if k[1] == day[1]}
+                    )
+                if self.daily[day] >= PUBLIC_WORKSPACES_PER_IP_PER_DAY:
+                    return await safe_error(429, "RATE_LIMIT", request_id)(
+                        scope, receive, safe_send
+                    )
+                self.daily[day] += 1
             history.append(stamp)
         if self.active >= 32:
             return await safe_error(503, "BUSY", request_id)(scope, receive, safe_send)
@@ -200,8 +255,17 @@ app.add_middleware(Guard)
 app.include_router(audio_router)
 app.include_router(assistant_router)
 app.include_router(operator_router)
+app.include_router(invites_router)
 app.include_router(minutes_router)
 app.include_router(exports_router)
+app.include_router(discord_router)
+app.include_router(calendar_router)
+app.include_router(dependency_router)
+app.include_router(project_graph_router)
+app.include_router(team_brief_router)
+app.include_router(events_stream_router)
+app.include_router(analytics_router)
+app.include_router(ocr_router)
 app.include_router(slack_setup_router)
 app.include_router(trello_setup_router)
 app.include_router(telegram_setup_router)
@@ -267,7 +331,7 @@ def logout(context=Depends(current), db=Depends(get_db)):
 
 @app.post("/v1/session/switch-person")
 def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
-    if not context["workspace"].synthetic:
+    if not is_demo(context["workspace"]):
         raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
     target = scoped(db, Person, body.person_id, context["workspace"].id)
     context["session"].person_id = target.id
@@ -277,7 +341,9 @@ def switch_person(body: SwitchPersonInput, context=Depends(current), db=Depends(
 
 @app.post("/v1/session/colleague-token", status_code=201)
 def colleague_token(body: SwitchPersonInput, context=Depends(current), db=Depends(get_db)):
-    if not context["workspace"].synthetic and context["person"].role != "admin":
+    if context["workspace"].kind == "public_trial":
+        raise HTTPException(403, "PERSONAL_CODE_REQUIRED")
+    if not is_demo(context["workspace"]) and context["person"].role != "admin":
         raise HTTPException(403, "ADMIN_REQUIRED")
     target = scoped(db, Person, body.person_id, context["workspace"].id)
     raw_token = secrets.token_urlsafe(40)
@@ -310,6 +376,8 @@ def projects(context=Depends(current), db=Depends(get_db)):
 
 @app.post("/v1/projects", status_code=201)
 def project_create(body: ProjectCreate, context=Depends(current), db=Depends(get_db)):
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
     existing = db.scalar(
         select(Project).where(
             Project.workspace_id == context["workspace"].id,
@@ -392,10 +460,9 @@ def tasks(
     if search:
         query = query.where(Task.title.ilike("%" + search[:100] + "%"))
     return {
-        "items": [
-            task_json(db, task)
-            for task in db.scalars(query.order_by(Task.updated_at.desc()).limit(200))
-        ]
+        "items": tasks_json(
+            db, db.scalars(query.order_by(Task.updated_at.desc()).limit(200)).all()
+        )
     }
 
 
@@ -455,10 +522,11 @@ def brief(context=Depends(current), db=Depends(get_db)):
             Proposal.workspace_id == context["workspace"].id, Proposal.status == "pending"
         )
     ).all()
+    serialized = tasks_json(db, rows)
     return {
-        "due_today": [task_json(db, t) for t in rows if t.due_date == today],
-        "overdue": [task_json(db, t) for t in rows if t.due_date and t.due_date < today],
-        "waiting": [task_json(db, t) for t in rows if t.status == "blocked"],
+        "due_today": [t for t in serialized if t["due_date"] == today],
+        "overdue": [t for t in serialized if t["due_date"] and t["due_date"] < today],
+        "waiting": [t for t in serialized if t["status"] == "blocked"],
         "needs_review": len(pending),
         "summary": f"Có {len(rows)} công việc đang mở và {len(pending)} đề xuất cần xem xét. Không dùng số liệu tiết kiệm thời gian giả định.",
     }
@@ -466,6 +534,7 @@ def brief(context=Depends(current), db=Depends(get_db)):
 
 @app.get("/v1/integrations")
 def integrations(context=Depends(current), db=Depends(get_db)):
+    from app.audio import ASRConfig
     from app.db import IntegrationConnection
 
     rows = db.scalars(
@@ -473,8 +542,28 @@ def integrations(context=Depends(current), db=Depends(get_db)):
             IntegrationConnection.workspace_id == context["workspace"].id
         )
     ).all()
+    asr_configured = False
+    try:
+        ASRConfig.from_environment().validate()
+        asr_configured = True
+    except HTTPException:
+        asr_configured = False
     items = []
-    for provider in ("slack", "telegram", "trello", "asr"):
+    for provider in ("slack", "discord", "telegram", "trello", "google_calendar", "asr"):
+        if provider == "asr":
+            items.append(
+                {
+                    "provider": "asr",
+                    "status": "configured" if asr_configured else "setup_required",
+                    "capabilities": ["transcribe"] if asr_configured else [],
+                    "message": (
+                        "Đã cấu hình dịch vụ phiên âm phía máy chủ; trạng thái thực tế chỉ được xác nhận khi xử lý âm thanh thành công."
+                        if asr_configured
+                        else "Chưa cấu hình dịch vụ phiên âm phía máy chủ; biên bản văn bản vẫn dùng được."
+                    ),
+                }
+            )
+            continue
         row = next((connection for connection in rows if connection.provider == provider), None)
         status = row.status if row else "setup_required"
         capabilities = []
@@ -483,10 +572,10 @@ def integrations(context=Depends(current), db=Depends(get_db)):
                 ["read_events", "message_shortcut", "send_notification"]
                 if provider == "slack"
                 else ["read_events", "send_notification"]
-                if provider == "telegram"
+                if provider in {"telegram", "discord"}
                 else ["read_status"]
             )
-            if provider == "trello" and row.config.get("write_authorized"):
+            if provider in {"trello", "google_calendar"} and row.config.get("write_authorized"):
                 capabilities.append("write_task")
         team_name = row.config.get("team_name") if row and isinstance(row.config, dict) else None
         items.append(
@@ -513,13 +602,15 @@ def ingest(body: IngestInput, context=Depends(current), db=Depends(get_db)):
 
     from app.ingestion import enqueue
 
+    # Authority for automatic changes comes from the signed-in submitter, not the chosen speaker.
+    submitter = {"submitted_by": context["person"].id}
     result = None
     try:
-        result = enqueue(db, context["workspace"], body)
+        result = enqueue(db, context["workspace"], body, metadata=submitter)
         db.commit()
     except IntegrityError:
         db.rollback()
-        result = enqueue(db, context["workspace"], body)
+        result = enqueue(db, context["workspace"], body, metadata=submitter)
         db.commit()
     return result
 
@@ -542,7 +633,8 @@ def sources_list(
     rows = db.scalars(
         query.order_by(SourceEvent.occurred_at.asc(), SourceEvent.received_at.asc()).limit(100)
     ).all()
-    return {"items": [source_event_json(db, row) for row in rows if not row.data.get("removed")]}
+    visible = [row for row in rows if not row.data.get("removed")]
+    return {"items": source_events_json(db, visible)}
 
 
 @app.post("/v1/jobs/{job_id}/retry")
@@ -577,13 +669,8 @@ def proposal_accept(
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
-    if context["person"].role != "admin":
-        if (
-            not proposal.target_id
-            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
-            != context["person"].id
-        ):
-            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
+    if not may_review(db, context, proposal):
+        raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     task = accept_proposal(
         db,
         proposal,
@@ -600,13 +687,8 @@ def proposal_reject(proposal_id: str, context=Depends(current), db=Depends(get_d
 
     db.scalar(select(Workspace).where(Workspace.id == context["workspace"].id).with_for_update())
     proposal = scoped(db, Proposal, proposal_id, context["workspace"].id, lock=True)
-    if context["person"].role != "admin":
-        if (
-            not proposal.target_id
-            or scoped(db, Task, proposal.target_id, context["workspace"].id).owner_id
-            != context["person"].id
-        ):
-            raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
+    if not may_review(db, context, proposal):
+        raise HTTPException(403, "REVIEW_AUTHORITY_REQUIRED")
     if proposal.status != "pending":
         raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
     proposal.status = "rejected"
@@ -646,6 +728,9 @@ def decisions(context=Depends(current), db=Depends(get_db)):
 def demo_scenarios(context=Depends(current)):
     from app.fixtures import scenarios
 
+    if not is_demo(context["workspace"]):
+        raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
+
     return {
         "items": [
             {
@@ -675,7 +760,7 @@ def demo_reset(workspace_id: str, context=Depends(current), db=Depends(get_db)):
         TaskEvidence,
     )
 
-    if workspace_id != context["workspace"].id or not context["workspace"].synthetic:
+    if workspace_id != context["workspace"].id or not is_demo(context["workspace"]):
         raise HTTPException(403, "DEMO_SCOPE_REQUIRED")
     workspace = context["workspace"]
     from app.db import Workspace
@@ -828,6 +913,8 @@ def calendar_ics(project_id: str | None = None, context=Depends(current), db=Dep
 
 @app.patch("/v1/settings")
 def settings_update(body: SettingsInput, context=Depends(current), db=Depends(get_db)):
+    if context["person"].role != "admin":
+        raise HTTPException(403, "ADMIN_REQUIRED")
     context["workspace"].automation_policy = body.automation_policy
     db.commit()
     return workspace_json(context["workspace"])

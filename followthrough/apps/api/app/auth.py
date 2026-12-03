@@ -61,7 +61,7 @@ def seed(db, workspace, project, people):
 
 
 def create_demo(db):
-    workspace = Workspace(name="Không gian mẫu FOLLOWTHROUGH", synthetic=True)
+    workspace = Workspace(name="Không gian mẫu FOLLOWTHROUGH", synthetic=True, kind="demo")
     db.add(workspace)
     db.flush()
     project = Project(workspace_id=workspace.id, name="Đồ án nhóm")
@@ -77,16 +77,22 @@ def create_demo(db):
     db.add_all([project, *people])
     db.flush()
     seed(db, workspace, project, people)
-    token = secrets.token_urlsafe(40)
-    session = SessionToken(
-        token_hash=token_hash(token),
-        workspace_id=workspace.id,
-        person_id=people[0].id,
-        expires_at=now() + timedelta(hours=settings.session_ttl_hours),
-    )
-    db.add(session)
+    token = new_session(db, workspace, people[0], settings.session_ttl_hours)
     db.commit()
     return session_payload(db, {"workspace": workspace, "person": people[0]}) | {"token": token}
+
+
+def new_session(db, workspace, person, hours):
+    token = secrets.token_urlsafe(40)
+    db.add(
+        SessionToken(
+            token_hash=token_hash(token),
+            workspace_id=workspace.id,
+            person_id=person.id,
+            expires_at=now() + timedelta(hours=hours),
+        )
+    )
+    return token
 
 
 def session_payload(db, context):
@@ -97,4 +103,5 @@ def session_payload(db, context):
         "project": {"id": project.id, "name": project.name},
         "person": {"id": person.id, "display_name": person.display_name, "role": person.role},
         "synthetic": workspace.synthetic,
+        "kind": workspace.kind,
     }
