@@ -7,8 +7,8 @@ fixture replay. The only fictional content is the test conversation itself.
 ## What is live
 
 - Public Hub: **https://followthrough.3-107-40-202.sslip.io**
-- Product release on the VPS: `a84498d`; merged repository checkpoint: `69a21cf`
-  (the delta is docs/evidence only).
+- Product release on the VPS: `a84498d`; current docs HEAD: `bb9ebde`
+  (product code unchanged; the delta is docs/evidence only).
 - `/api/ready`: HTTP 200, `database=true`, `llm_configured=true`,
   `model_status=LIVE_CONFIGURED`.
 - Showcase workspace: `48a504f0-8633-43d8-a481-ec32b487eb41`
