@@ -108,6 +108,32 @@ def test_malformed_provider_output_retry_bounded(configured):
     assert len(seen) == 2
 
 
+def test_provider_timeout_is_safe_category_without_extra_calls(configured):
+    calls = []
+
+    def timeout(request):
+        calls.append(request)
+        raise httpx.ReadTimeout("SYNTHETIC_PRIVATE_PROVIDER_DETAILS", request=request)
+
+    with pytest.raises(ValueError) as error:
+        extract_live(source(), [], [], transport=httpx.MockTransport(timeout))
+    assert str(error.value) == "AI_TIMEOUT"
+    assert len(calls) == 1
+
+
+def test_provider_http_failure_is_safe_category_without_extra_calls(configured):
+    calls = []
+
+    def unavailable(request):
+        calls.append(request)
+        return httpx.Response(503, json={"error": "SYNTHETIC_PRIVATE_PROVIDER_DETAILS"})
+
+    with pytest.raises(ValueError) as error:
+        extract_live(source(), [], [], transport=httpx.MockTransport(unavailable))
+    assert str(error.value) == "AI_PROVIDER_UNAVAILABLE"
+    assert len(calls) == 1
+
+
 def test_unsupported_enums_rejected():
     with pytest.raises(ValidationError):
         Extraction.model_validate(

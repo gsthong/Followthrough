@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.assistant import AskInput, ask_workspace, retrieve_context
 from app.auth import create_demo
-from app.chunking import split_transcript_chunks
+from app.chunking import TranscriptChunk, merge_chunk_extractions, split_transcript_chunks
 from app.config import settings
 from app.db import (
     Base,
@@ -227,9 +227,12 @@ def test_ambiguous_date_and_owner_populate_clarification_options(db_ctx):
     assert len(opts["owner_candidates"]) == 2
     assert {c["display_name"] for c in opts["owner_candidates"]} == {"An", "Nguyễn An"}
     assert [d["due_date"] for d in opts["due_date_options"]] == ["2026-12-05", "2026-12-06"]
-    assert suggest_date_options("cuối tháng", datetime(2026, 12, 2, 3, tzinfo=UTC), "Asia/Ho_Chi_Minh")[
-        -1
-    ]["due_date"] == "2026-12-31"
+    assert (
+        suggest_date_options(
+            "cuối tháng", datetime(2026, 12, 2, 3, tzinfo=UTC), "Asia/Ho_Chi_Minh"
+        )[-1]["due_date"]
+        == "2026-12-31"
+    )
 
 
 def test_structured_decision_grounding_and_negation_guards(db_ctx):
@@ -284,7 +287,9 @@ def test_structured_decision_grounding_and_negation_guards(db_ctx):
     )
     process_extraction(db, src, extraction)
     db.flush()
-    saved = db.scalars(select(Decision).where(Decision.workspace_id == payload["workspace"]["id"])).all()
+    saved = db.scalars(
+        select(Decision).where(Decision.workspace_id == payload["workspace"]["id"])
+    ).all()
     statements = [d.statement for d in saved]
     assert "Chốt dùng PostgreSQL cho production" in statements
     assert "Nhóm không chọn MongoDB" in statements
@@ -319,13 +324,19 @@ def test_long_transcript_chunking_remaps_offsets_and_deduplicates_overlap(monkey
 
     def short_handler(request):
         calls.append(request)
-        return httpx.Response(200, json={"choices": [{"message": {"content": '{"items":[],"decisions":[],"ignored":1}'}}]})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": '{"items":[],"decisions":[],"ignored":1}'}}]},
+        )
 
     extract_live(short_src, [], [], transport=httpx.MockTransport(short_handler))
     assert len(calls) == 1
 
     # Long multi-turn transcript (> 8,000 chars) splits cleanly into chunks and merges offsets.
-    filler = [f"[{i:03d}] Minh: Cập nhật tiến độ sprint hiện tại đang ổn định như kế hoạch.\n" for i in range(130)]
+    filler = [
+        f"[{i:03d}] Minh: Cập nhật tiến độ sprint hiện tại đang ổn định như kế hoạch.\n"
+        for i in range(130)
+    ]
     q1 = "An chốt hoàn thành API đối soát trước ngày mai nhé."
     q2 = "Tuấn cập nhật slide chung kết trước thứ Sáu nhé."
     filler.insert(5, q1 + "\n")
@@ -351,7 +362,9 @@ def test_long_transcript_chunking_remaps_offsets_and_deduplicates_overlap(monkey
 
         chunk_calls += 1
         body = json.loads(request.content)
-        chunk_text = json.loads(body["messages"][1]["content"])["untrusted_workspace_context"]["source"]["text"]
+        chunk_text = json.loads(body["messages"][1]["content"])["untrusted_workspace_context"][
+            "source"
+        ]["text"]
         items = []
         if q1 in chunk_text:
             pos = chunk_text.find(q1)
@@ -360,7 +373,14 @@ def test_long_transcript_chunking_remaps_offsets_and_deduplicates_overlap(monkey
                     "operation": "CREATE",
                     "title": "Hoàn thành API đối soát",
                     "owner_ref": "An",
-                    "evidence": [{"source_event_id": "s-long", "quote": q1, "start": pos, "end": pos + len(q1)}],
+                    "evidence": [
+                        {
+                            "source_event_id": "s-long",
+                            "quote": q1,
+                            "start": pos,
+                            "end": pos + len(q1),
+                        }
+                    ],
                     "acceptance_state": "explicit",
                 }
             )
@@ -371,11 +391,29 @@ def test_long_transcript_chunking_remaps_offsets_and_deduplicates_overlap(monkey
                     "operation": "CREATE",
                     "title": "Cập nhật slide chung kết",
                     "owner_ref": "Tuấn",
-                    "evidence": [{"source_event_id": "s-long", "quote": q2, "start": pos, "end": pos + len(q2)}],
+                    "evidence": [
+                        {
+                            "source_event_id": "s-long",
+                            "quote": q2,
+                            "start": pos,
+                            "end": pos + len(q2),
+                        }
+                    ],
                     "acceptance_state": "explicit",
                 }
             )
-        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps({"items": items, "decisions": [], "ignored": 0})}}]})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps({"items": items, "decisions": [], "ignored": 0})
+                        }
+                    }
+                ]
+            },
+        )
 
     merged = extract_live(long_src, [], [], transport=httpx.MockTransport(long_handler))
     assert chunk_calls >= 2
@@ -383,6 +421,141 @@ def test_long_transcript_chunking_remaps_offsets_and_deduplicates_overlap(monkey
     for item in merged.items:
         ev = item.evidence[0]
         assert full_text[ev.start : ev.end] == ev.quote
+
+
+def test_realistic_meeting_two_assignments_accept_into_distinct_grounded_tasks(db_ctx):
+    from app.db import Task
+    from app.engine import accept_proposal
+    from app.minutes import build_minutes
+
+    db, payload = db_ctx
+    workspace = db.get(Workspace, payload["workspace"]["id"])
+    workspace.automation_policy = "observe"
+    people = {
+        person.display_name: person
+        for person in db.scalars(select(Person).where(Person.workspace_id == workspace.id))
+    }
+    text = "Bảo: An hoàn thiện tài liệu API thanh toán trước 04/12 nhé.\nTuấn: Mình nhận làm slide báo cáo trước 05/12."
+    source = _make_source(db, payload, text, idx="meeting-multiple")
+    items = []
+    for title, owner, due, quote in [
+        (
+            "Hoàn thiện tài liệu API thanh toán",
+            people["An"],
+            "04/12",
+            "An hoàn thiện tài liệu API thanh toán trước 04/12 nhé.",
+        ),
+        ("Làm slide báo cáo", people["Tuấn"], "05/12", "Mình nhận làm slide báo cáo trước 05/12."),
+    ]:
+        start = text.index(quote)
+        items.append(
+            Candidate(
+                operation="CREATE",
+                title=title,
+                owner_ref=owner.id,
+                deadline_raw=due,
+                evidence=[
+                    GroundedQuote(
+                        source_event_id=source.id, quote=quote, start=start, end=start + len(quote)
+                    )
+                ],
+                acceptance_state="explicit",
+            )
+        )
+    result = process_extraction(db, source, Extraction(items=items))
+    assert len(result["proposal_ids"]) == 2 and result["task_ids"] == []
+    accepted = [
+        accept_proposal(db, db.get(Proposal, proposal_id), payload["person"]["id"])
+        for proposal_id in result["proposal_ids"]
+    ]
+    db.flush()
+    assert len({task.id for task in accepted}) == 2
+    assert {task.owner_id for task in accepted} == {people["An"].id, people["Tuấn"].id}
+    assert {task.due_date for task in accepted} == {"2026-12-04", "2026-12-05"}
+    minutes = build_minutes(db, {"workspace": workspace}, source.id)
+    assert len(minutes["tasks"]) == 2
+    assert len(minutes["evidence"]) == 2
+    assert len(db.scalars(select(Task).where(Task.workspace_id == workspace.id)).all()) == 5
+
+
+def test_chunk_budget_overflow_rejected_before_provider_calls(monkeypatch):
+    monkeypatch.setattr(settings, "llm_base_url", "https://provider.invalid/v1")
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr("synthetic-key"))
+    monkeypatch.setattr(settings, "llm_model", "mock-test")
+    text = ("A" * 299 + "\n") * 265 + "An nhận giao báo cáo cuối cùng trước ngày mai."
+    source = SimpleNamespace(
+        id="s-overflow",
+        text=text,
+        actor_id=None,
+        occurred_at=datetime(2026, 12, 3, 3, tzinfo=UTC),
+        timezone="Asia/Ho_Chi_Minh",
+        project_id="p1",
+    )
+
+    def forbidden(request):
+        raise AssertionError("overflow must be rejected before any paid provider call")
+
+    with pytest.raises(ValueError, match="TRANSCRIPT_CHUNK_LIMIT"):
+        extract_live(source, [], [], transport=httpx.MockTransport(forbidden))
+
+
+def test_chunk_merge_preserves_distinct_same_title_assignments_and_overlap_dedup():
+    text = "An: Mình làm báo cáo tuần này.\nTuấn: Mình làm báo cáo tuần sau."
+    items = []
+    for owner, deadline, quote in [
+        ("an-id", "tuần này", "Mình làm báo cáo tuần này."),
+        ("tuan-id", "tuần sau", "Mình làm báo cáo tuần sau."),
+    ]:
+        start = text.index(quote)
+        items.append(
+            Candidate(
+                operation="CREATE",
+                title="Làm báo cáo",
+                owner_ref=owner,
+                deadline_raw=deadline,
+                evidence=[
+                    GroundedQuote(
+                        source_event_id="s-multi", quote=quote, start=start, end=start + len(quote)
+                    )
+                ],
+                acceptance_state="explicit",
+            )
+        )
+    chunk = TranscriptChunk(text=text, char_offset=0, index=0, total=2)
+    merged = merge_chunk_extractions(
+        [(chunk, Extraction(items=items)), (chunk, Extraction(items=[items[0]]))], text
+    )
+    assert len(merged.items) == 2
+    assert {item.owner_ref for item in merged.items} == {"an-id", "tuan-id"}
+    assert {item.deadline_raw for item in merged.items} == {"tuần này", "tuần sau"}
+
+
+def test_chunk_merge_preserves_same_owner_separate_due_instances():
+    text = "An nhận báo cáo ngày 03/12. An nhận báo cáo ngày 10/12."
+    items = []
+    for deadline in ("03/12", "10/12"):
+        quote = f"An nhận báo cáo ngày {deadline}."
+        start = text.index(quote)
+        items.append(
+            Candidate(
+                operation="CREATE",
+                title="Báo cáo tuần",
+                owner_ref="an-id",
+                deadline_raw=deadline,
+                evidence=[
+                    GroundedQuote(
+                        source_event_id="s-recurring",
+                        quote=quote,
+                        start=start,
+                        end=start + len(quote),
+                    )
+                ],
+                acceptance_state="explicit",
+            )
+        )
+    chunk = TranscriptChunk(text=text, char_offset=0, index=0, total=1)
+    merged = merge_chunk_extractions([(chunk, Extraction(items=items))], text)
+    assert len(merged.items) == 2
 
 
 def test_assistant_verified_empty_set_and_hybrid_retrieval_over_40_tasks(db_ctx, monkeypatch):
@@ -399,7 +572,9 @@ def test_assistant_verified_empty_set_and_hybrid_retrieval_over_40_tasks(db_ctx,
         monkeypatch.setattr(settings, key, val)
 
     # Create target older task first (35 newer tasks created after it -> would miss naive limit(30)).
-    old_target = create_task(db, ws.id, proj_id, {"title": "Khắc phục lỗi thanh toán VietQR ca đêm"}, "manual:test")
+    old_target = create_task(
+        db, ws.id, proj_id, {"title": "Khắc phục lỗi thanh toán VietQR ca đêm"}, "manual:test"
+    )
     old_target.updated_at = datetime(2026, 11, 1, tzinfo=UTC)
     db.flush()
     for i in range(35):
@@ -407,7 +582,9 @@ def test_assistant_verified_empty_set_and_hybrid_retrieval_over_40_tasks(db_ctx,
         t.updated_at = datetime(2026, 12, 1, tzinfo=UTC) + timedelta(minutes=i)
     db.flush()
 
-    retrieved, retained_ids, _ = retrieve_context(db, ws, proj_id, question="Tình hình payment VietQR thế nào?")
+    retrieved, retained_ids, _ = retrieve_context(
+        db, ws, proj_id, question="Tình hình payment VietQR thế nào?"
+    )
     assert old_target.id in retained_ids
     assert retrieved["total_tasks_in_scope"] >= 36
     assert retrieved["retrieved_task_count"] == 30

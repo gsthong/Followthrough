@@ -26,6 +26,12 @@ def client():
     main_app.dependency_overrides[get_db] = override
     try:
         with TestClient(main_app, client=("10.9.8.7", 50000)) as test_client:
+            middleware = main_app.middleware_stack
+            while middleware is not None:
+                if isinstance(middleware, Guard):
+                    middleware.requests.clear()
+                    middleware.daily.clear()
+                middleware = getattr(middleware, "app", None)
             yield test_client
     finally:
         main_app.dependency_overrides.pop(get_db, None)

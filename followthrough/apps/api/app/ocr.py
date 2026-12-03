@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import json
 import time
 from collections import defaultdict, deque
 from threading import Lock
@@ -78,14 +80,23 @@ def extract_text_from_image(raw: bytes, mime: str, *, transport=None) -> str:
     }
     try:
         with httpx.Client(follow_redirects=False, trust_env=False, transport=transport) as client:
-            resp = client.post(
+            deadline = time.monotonic() + min(35.0, float(settings.llm_timeout_seconds))
+            with client.stream(
+                "POST",
                 settings.llm_base_url.rstrip("/") + "/chat/completions",
                 headers={"Authorization": "Bearer " + settings.llm_api_key.get_secret_value()},
                 json=payload,
-                timeout=min(75.0, float(settings.llm_timeout_seconds)),
-            )
-            resp.raise_for_status()
-            data = resp.json()
+                timeout=min(35.0, float(settings.llm_timeout_seconds)),
+            ) as resp:
+                resp.raise_for_status()
+                output = bytearray()
+                for chunk in resp.iter_bytes():
+                    output.extend(chunk)
+                    if len(output) > 128 * 1024:
+                        raise HTTPException(503, "AI_OUTPUT_LIMIT")
+                    if time.monotonic() > deadline:
+                        raise HTTPException(504, "AI_TIMEOUT")
+            data = json.loads(output)
             text = (data["choices"][0]["message"]["content"] or "").strip()
             if not text:
                 raise HTTPException(503, "AI_RESPONSE_INVALID")
@@ -138,7 +149,7 @@ async def ocr_upload(
     if mime is None:
         raise HTTPException(415, "UNSUPPORTED_IMAGE_TYPE")
 
-    text = extract_text_from_image(raw, mime, transport=transport)
+    text = await asyncio.to_thread(extract_text_from_image, raw, mime, transport=transport)
     return {
         "text": text,
         "model_status": "LIVE_VISION_OCR",

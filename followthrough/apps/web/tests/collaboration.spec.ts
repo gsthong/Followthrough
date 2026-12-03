@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 // Real merged API/worker only except tests explicitly named SIMULATED. No live model calls.
-const origin=process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:3100';
+const origin=new URL(process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:3100').origin;
 async function boot(page:Page){await page.goto('/');await page.getByRole('button',{name:'Mở không gian dùng thử'}).click();await expect(page.getByRole('heading',{name:'Một ngày rõ việc.'})).toBeVisible();}
 const noOverflow=async(page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 

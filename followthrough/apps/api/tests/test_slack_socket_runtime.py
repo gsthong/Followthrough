@@ -157,6 +157,59 @@ def test_interaction_action_guard_and_modal_never_queues_without_confirmation():
     assert not bridge.jobs
 
 
+def test_action_ack_precedes_hanging_update_and_retry_conflict_is_acknowledged():
+    import threading
+
+    from fastapi import HTTPException
+
+    bridge = Bridge()
+    acked, release = threading.Event(), threading.Event()
+    responses = []
+
+    class HangingWeb:
+        def chat_update(self, **kwargs):
+            assert acked.is_set()
+            release.wait(timeout=5)
+
+    payload = {
+        "type": "block_actions",
+        "team": {"id": "T1"},
+        "channel": {"id": "C1"},
+        "user": {"id": "U1"},
+        "message": {"ts": "1795755600.000099"},
+        "actions": [{"action_id": "followthrough_accept", "value": "{}"}],
+    }
+
+    def ack(response):
+        assert len(bridge.actions) == 1
+        responses.append(response)
+        acked.set()
+
+    sdk = SimpleNamespace(send_socket_mode_response=ack)
+    try:
+        assert (
+            handle_request(
+                sdk,
+                request("interactive", payload),
+                bridge,
+                response_factory=SimpleNamespace,
+                web_client=HangingWeb(),
+            )
+            is True
+        )
+        assert len(responses) == 1
+    finally:
+        release.set()
+
+    async def reviewed(*args):
+        raise HTTPException(409, "PROPOSAL_ALREADY_REVIEWED")
+
+    bridge.slack_action = reviewed
+    ok, retry_responses = invoke(bridge, request("interactive", payload))
+    assert ok and len(retry_responses) == 1
+    assert retry_responses[0].payload["response_type"] == "ephemeral"
+
+
 def test_block_actions_updates_slack_message_and_survives_update_error():
     bridge = Bridge()
     updates = []
@@ -177,7 +230,11 @@ def test_block_actions_updates_slack_message_and_survives_update_error():
                 {
                     "type": "actions",
                     "elements": [
-                        {"type": "button", "text": {"type": "plain_text", "text": "Nguồn"}, "url": "https://slack.com/x"},
+                        {
+                            "type": "button",
+                            "text": {"type": "plain_text", "text": "Nguồn"},
+                            "url": "https://slack.com/x",
+                        },
                         {"type": "button", "action_id": "followthrough_accept", "value": "{}"},
                     ],
                 },

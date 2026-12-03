@@ -148,7 +148,11 @@ _VI_DAY_LABELS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sá
 
 def _format_option(target: date, prefix: str = "") -> dict[str, str]:
     day_name = _VI_DAY_LABELS[target.weekday()]
-    label = f"{prefix}{day_name} ({target.strftime('%d/%m')})" if prefix else f"{day_name} ({target.strftime('%d/%m')})"
+    label = (
+        f"{prefix}{day_name} ({target.strftime('%d/%m')})"
+        if prefix
+        else f"{day_name} ({target.strftime('%d/%m')})"
+    )
     return {"label": label, "due_date": target.isoformat()}
 
 
@@ -167,21 +171,33 @@ def suggest_date_options(raw, occurred_at, timezone) -> list[dict[str, str]]:
         sun = week_monday + timedelta(days=6)
         return [_format_option(d) for d in (sat, sun) if d >= anchor]
     if cleaned in {"cuối tuần sau", "cuối tuần tới"}:
-        return [_format_option(next_monday + timedelta(days=5)), _format_option(next_monday + timedelta(days=6))]
+        return [
+            _format_option(next_monday + timedelta(days=5)),
+            _format_option(next_monday + timedelta(days=6)),
+        ]
     if cleaned in {"đầu tuần", "đầu tuần này", "đầu tuần sau", "đầu tuần tới"}:
         base = week_monday if ("tuần này" in cleaned and anchor.weekday() == 0) else next_monday
         return [_format_option(base), _format_option(base + timedelta(days=1))]
     if cleaned in {"giữa tuần", "giữa tuần này", "giữa tuần sau", "giữa tuần tới"}:
-        base = next_monday if ("sau" in cleaned or "tới" in cleaned or anchor.weekday() > 3) else week_monday
+        base = (
+            next_monday
+            if ("sau" in cleaned or "tới" in cleaned or anchor.weekday() > 3)
+            else week_monday
+        )
         return [
             _format_option(d)
             for d in (base + timedelta(days=2), base + timedelta(days=3))
             if d >= anchor
         ]
     if cleaned in {"tuần sau", "tuần tới"}:
-        return [_format_option(next_monday, "Đầu tuần sau — "), _format_option(next_monday + timedelta(days=4), "Cuối tuần sau — ")]
+        return [
+            _format_option(next_monday, "Đầu tuần sau — "),
+            _format_option(next_monday + timedelta(days=4), "Cuối tuần sau — "),
+        ]
     if cleaned in {"cuối tháng", "cuối tháng này"}:
-        last_day = date(anchor.year, anchor.month, calendar.monthrange(anchor.year, anchor.month)[1])
+        last_day = date(
+            anchor.year, anchor.month, calendar.monthrange(anchor.year, anchor.month)[1]
+        )
         # Find last Friday <= last_day
         offset_to_fri = (last_day.weekday() - 4) % 7
         last_fri = last_day - timedelta(days=offset_to_fri)
@@ -266,7 +282,9 @@ def _extract_single_chunk(source, people, tasks, *, transport=None, memory=None,
             Extraction.model_json_schema()
         )
 
-    effective_deadline = deadline if deadline is not None else (time.monotonic() + settings.llm_timeout_seconds)
+    effective_deadline = (
+        deadline if deadline is not None else (time.monotonic() + settings.llm_timeout_seconds)
+    )
     client, should_close = _http_client(transport)
     try:
         for attempt in range(2):
@@ -300,6 +318,10 @@ def _extract_single_chunk(source, people, tasks, *, transport=None, memory=None,
                     values = item.patch.model_dump(exclude_none=True, exclude_unset=True)
                     item.patch = type(item.patch).model_validate(values)
                 return extraction
+            except httpx.TimeoutException:
+                raise ValueError("AI_TIMEOUT") from None
+            except httpx.HTTPError:
+                raise ValueError("AI_PROVIDER_UNAVAILABLE") from None
             except (ValueError, KeyError, IndexError):
                 if attempt:
                     raise ValueError("AI_INVALID_OUTPUT") from None

@@ -1,5 +1,10 @@
 # FOLLOWTHROUGH integrated checkpoint —2026-12-03
 
+## Final PR11–14 review/integration —2026-12-03
+Userauthorizedfetch/pull/mergefinishandjudgeSlack/multi-taskmeeting. FetchedPR11–14(allOPEN,oldbackendCIredfour429invitequota-testleaks),preservedff066d4f5intointegration/submission-final. Fixedassignmentidentitychunkdedup,explicituncoveredtailTRANSCRIPT_CHUNK_LIMITterminal,workerlease210for180schunks,SlackACKbeforedisplayupdate+stale409ACK,OCRthreadedHTTP128KiB35s,personalcodeclearscope/staleafterrefresh,andprovidertransportcategories. NoUIrestyle. FullnewUI74tests70passed4explicitlive-skipped0failed3.5min;actualjudgecreate/join/rejoin/fixturelifecyclePASS. Fullisolatedbackend226passed4PGdeselected1warning22.86s. FinalPG/runtimebuildpending; nofinalmerge/deployclaimuntildone.
+ActualASRappEnglishpublicsampleHTTP2004.18s. Realmodel2taskextraction37.33s;realmodel+canonicalprocess2tasks2proposals59.19s. Earlierasyncjob16f530c1-327a-48af-9aa5-c2ba2627c9643attemptsfailed/unresolvedrecordretained;exactoriginalexceptionnotrecovered,notrewrittenPASS. Freshfullasyncgateafterruntimefixpending.
+VPSactualSSHworksfrom117.5.143.190, /opt/followthrough/current→releases/d82bdb0,7containersup/publicready200. NoVPSrestartdoneinreview. SingleSlackreceivercutoverrequiredlocalvscloudsameapp,backupbeforedeploy. JudgeaccessJUDGE_SLACK_GUIDE.md;deploymentFINAL_DEPLOYMENT_PLAN.md;actualfindingsSUBMISSION_REVIEW_2026_12_03.md. GoogleOAuthCalendarliveconsentstillnotverified.
+
 ## Production UI Release: Vibrant Tactile Hybrid Workspace + Rich Task/Risk Cards — 2026-12-03
 Branch `feat/design-system-revamp` — **PR #14** (`https://github.com/gsthong/momebeo/pull/14`, `state=open`, **NOT merged**, base: `feat/stage3-ux-realtime-ocr`, tagged `@gsthong` in `requested_reviewers` + PR body; PR #10/#11/#12/#13 and `master` untouched; Google Calendar, Discord, and Telegram remain untouched for teammate handoff).
 
@@ -61,7 +66,7 @@ Branch `feat/stage3-ux-realtime-ocr` — **PR #13** (`https://github.com/gsthong
 Branch `feat/stage2-ai-hybrid-benchmark` — **PR #12** (`https://github.com/gsthong/momebeo/pull/12`, `state=open`, **NOT merged**, base: `feat/showcase-stage1-hardening`; PR #11 and `master` untouched; Google Calendar, Discord, and Telegram remain reserved for teammate handoff).
 
 - **VPS Deployment (`3.107.40.202` / `https://followthrough.3-107-40-202.sslip.io`):**
-  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T160505Z` (`followthrough.dump` 103K, `.env` 948B `0600`); previous images tagged `followthrough-api:pre-d58298c-20261202T160505Z` and `followthrough-web:pre-d58298c-20261202T160505Z`; pre-deploy DB count `71` tasks.
+  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T160505Z` (`followthrough.dump` 103K, `.env` 948B `0600`); previous images tagged API image tagged before the Stage2 release and `followthrough-web:pre-d58298c-20261202T160505Z`; pre-deploy DB count `71` tasks.
   - Deployed `git archive d58298c` to `/opt/followthrough-releases/d58298c` with existing VPS `.env` copied verbatim (`cmp` verified identical), rebuilt `api` and `web`, and switched symlink `/opt/followthrough/current -> /opt/followthrough-releases/d58298c`.
   - Verified Postgres preserved all **71** tasks, applied `0006_retrieval_and_clarifications` (`proposals.clarification_options` `jsonb`, `tasks.embedding` `jsonb`), `worker` running `concurrency=4`, `9router.service` active, `followthrough-automation-1` Slack/Trello tokens intact (7 threads), `GET /v1/integrations` returning `slack=connected`, `trello=connected`, `asr=configured`, and all 15 public HTTPS routes (including `/join/2AX3-E8ER`, `/api/health`, `/api/ready`) returning HTTP **200** with zero errors or secrets in logs.
 
@@ -87,7 +92,7 @@ Branch `feat/stage2-ai-hybrid-benchmark` — **PR #12** (`https://github.com/gst
   - Opened **PR #11** (`https://github.com/gsthong/momebeo/pull/11`, `state=open`, **NOT merged**; `master` and PR #10 untouched).
   - Scope boundary: Google Calendar, Discord, and Telegram integrations remain left untouched for teammate handoff.
 - **Public VPS Deployment (`3.107.40.202` / `https://followthrough.3-107-40-202.sslip.io`):**
-  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T152410Z` (`followthrough.dump` 97K, `.env` 619B `0600`); previous images tagged `followthrough-api:pre-a59e73e-20261202T152410Z` and `followthrough-web:pre-a59e73e-20261202T152410Z`; pre-deploy DB count `70` tasks.
+  - Pre-deploy backup saved to `/opt/followthrough-backups/20261202T152410Z` (`followthrough.dump` 97K, `.env` 619B `0600`); previous images tagged API image tagged before the Stage1 release and `followthrough-web:pre-a59e73e-20261202T152410Z`; pre-deploy DB count `70` tasks.
   - Deployed `git archive a59e73e` to `/opt/followthrough-releases/a59e73e` with existing VPS `.env` copied verbatim (`cmp` verified identical), rebuilt `api` and `web`, and switched symlink `/opt/followthrough/current -> /opt/followthrough-releases/a59e73e`.
   - Postgres preserved all **70** tasks; migrations `0001_initial`..`0005_indexes` and all `ix_*` indexes verified; `worker` started with `concurrency=4`; `9router.service` and `9router-healthcheck.timer` active.
 - **Live Slack & Trello Showcase on VPS (zero secrets stored/logged):**

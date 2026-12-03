@@ -1,13 +1,15 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+const baseURL=process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:3100';
+const origin=new URL(baseURL).origin;
 const boot=async(page:Page)=>{await page.goto('/');await page.getByRole('button',{name:'Mở không gian dùng thử'}).click();await expect(page.getByRole('heading',{name:'Một ngày rõ việc.'})).toBeVisible();};
 const navigate=async(page:Page,path:string)=>{await page.goto(path);await expect(page.locator('.workspace-label strong')).not.toHaveText('Không gian của bạn');};
 const overflow=async(page:Page)=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-async function apiJson(page:Page,path:string,body?:unknown,method='POST'){return page.request.fetch(`/api${path}`,{method,...(body!==undefined?{data:body}:{}),headers:{Origin:'http://127.0.0.1:3100'}});}
+async function apiJson(page:Page,path:string,body?:unknown,method='POST'){return page.request.fetch(`/api${path}`,{method,...(body!==undefined?{data:body}:{}),headers:{Origin:origin}});}
 
 test('private isolated session proxy and manual task lifecycle, evidence, undo',async({page},info)=>{
   await page.goto('/');await expect(page.getByRole('button',{name:'Mở không gian dùng thử'})).toBeVisible();await mkdir('artifacts',{recursive:true});if(info.project.name==='desktop')await page.screenshot({path:'artifacts/welcome-desktop.png',fullPage:true});
-  const response=await page.request.post('/api/v1/sessions/demo',{data:{},headers:{Origin:'http://127.0.0.1:3100'}});expect(response.status()).toBe(201);const body=await response.json();expect(body.token).toBeUndefined();
+  const response=await page.request.post('/api/v1/sessions/demo',{data:{},headers:{Origin:origin}});expect(response.status()).toBe(201);const body=await response.json();expect(body.token).toBeUndefined();
   const cookies=await page.context().cookies();const cookie=cookies.find(item=>item.name==='ft_session');expect(cookie?.httpOnly).toBe(true);expect(cookie?.sameSite).toBe('Lax');
   await page.reload();await expect(page.getByRole('heading',{name:'Một ngày rõ việc.'})).toBeVisible();expect(await page.evaluate(()=>document.cookie.includes('ft_session'))).toBe(false);
   if(info.project.name==='desktop')await page.screenshot({path:'artifacts/today-desktop.png',fullPage:true});
@@ -47,7 +49,7 @@ test('review rejection, stale version and workspace isolation remain explicit',a
   await boot(page);await navigate(page,'/capture');await page.getByRole('combobox',{name:'Chọn kịch bản',exact:true}).selectOption('uncertain-request');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Chạy bước mẫu đã chọn'}).click();await expect(page.locator('.job-card>div:first-child>strong')).toHaveText('Đã xử lý',{timeout:45000});
   await navigate(page,'/inbox');const proposal=page.locator('.proposal-card').first();await expect(proposal).toContainText('Điều cần làm rõ');await proposal.getByRole('button',{name:'Bỏ qua',exact:true}).click();await page.locator('.inbox-toolbar').getByRole('button',{name:'Đã bỏ qua',exact:true}).click();await expect(page.locator('.proposal-card')).not.toHaveCount(0);
   const tasks=await(await page.request.get('/api/v1/tasks')).json();const task=tasks.items[0];const first=await apiJson(page,`/v1/tasks/${task.id}`,{expected_version:task.version,patch:{description:'Sửa thủ công A'}},'PATCH');expect(first.status()).toBe(200);const stale=await apiJson(page,`/v1/tasks/${task.id}`,{expected_version:task.version,patch:{description:'Sửa cũ không được ghi đè'}},'PATCH');expect(stale.status()).toBe(409);
-  const other=await browser.newContext();const otherResponse=await other.request.post('http://127.0.0.1:3100/api/v1/sessions/demo',{data:{},headers:{Origin:'http://127.0.0.1:3100'}});expect(otherResponse.status()).toBe(201);const forbidden=await other.request.get(`http://127.0.0.1:3100/api/v1/tasks/${task.id}`);expect(forbidden.status()).toBe(404);await other.close();
+  const other=await browser.newContext();const otherResponse=await other.request.post(`${baseURL}/api/v1/sessions/demo`,{data:{},headers:{Origin:origin}});expect(otherResponse.status()).toBe(201);const forbidden=await other.request.get(`${baseURL}/api/v1/tasks/${task.id}`);expect(forbidden.status()).toBe(404);await other.close();
 });
 
 test('responsive routes and honest integrations, foreign-origin writes rejected',async({page})=>{

@@ -842,7 +842,8 @@ def main() -> int:
 
     out_path = args.output or (EVAL_DIR / f"results_{args.mode}.json")
     out_path.write_text(json.dumps(report_payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(json.dumps({"retrieval_ablation": {k: retrieval_ablation[k] for k in ("legacy_token_scorer", "stage2_hybrid_rrf")}, "systems": systems_summary}, indent=2, ensure_ascii=False))
+    summary = {"retrieval_ablation": retrieval_ablation, "systems": systems_summary}
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 
 

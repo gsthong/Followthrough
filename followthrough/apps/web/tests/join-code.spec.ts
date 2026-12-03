@@ -2,6 +2,12 @@ import { test, expect, type Page } from '@playwright/test';
 
 const CODE = /[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}/;
 
+test('SIMULATED personal code is preserved for new workspace then cleared on identity change',async({page})=>{
+ let active=false;let identity='a';const session=()=>({workspace:{id:`w-${identity}`,name:`Workspace ${identity}`,timezone:'Asia/Ho_Chi_Minh',automation_policy:'observe'},project:{id:`p-${identity}`,name:'Dự án kiểm thử'},person:{id:`u-${identity}`,display_name:'Người thử',role:'admin'},synthetic:false});
+ await page.route('**/api/**',route=>{const path=new URL(route.request().url()).pathname;if(path==='/api/v1/session'&&!active)return route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:{code:'AUTH_REQUIRED',message:'Chưa đăng nhập.'}})});let body:unknown={items:[]};if(path==='/api/v1/workspaces/public'){active=true;body={...session(),personal_code:'ABCD-EFGH'};}else if(path==='/api/v1/session')body=session();else if(path==='/api/v1/projects')body={items:[session().project]};else if(path==='/api/ready')body={database:true,llm_configured:false,model_status:'UNAVAILABLE',worker:'SIMULATED'};else if(path==='/api/v1/briefs/today')body={due_today:[],overdue:[],waiting:[],needs_review:0,summary:'Mô phỏng'};else if(path==='/api/v1/events/stream')return route.abort();return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});});
+ await page.goto('/');await page.getByLabel('Tên workspace',{exact:true}).fill('Không gian mới');await page.getByLabel('Tên của bạn',{exact:true}).fill('Người thử');await page.getByRole('button',{name:'Tạo workspace cho nhóm',exact:true}).click();await expect(page.getByTestId('personal-code')).toHaveText('ABCD-EFGH');identity='b';await expect.poll(async()=>page.locator('.workspace-label strong').innerText(),{timeout:15000}).toBe('Workspace b');await expect(page.getByTestId('personal-code')).toHaveCount(0);
+});
+
 async function savedPersonalCode(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Lưu mã cá nhân này để vào lại trên máy khác' });
   await expect(dialog).toBeVisible();

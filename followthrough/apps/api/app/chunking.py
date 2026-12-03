@@ -104,6 +104,8 @@ def split_transcript_chunks(
                 taken += 1
         idx = max(idx + 1, next_idx)
 
+    if chunk_ranges and text[chunk_ranges[-1][1] :].strip():
+        raise ValueError("TRANSCRIPT_CHUNK_LIMIT")
     total = len(chunk_ranges)
     return [
         TranscriptChunk(text=text[start:end], char_offset=start, index=i, total=total)
@@ -111,7 +113,9 @@ def split_transcript_chunks(
     ]
 
 
-def _remap_span(full_text: str, quote: str, chunk_offset: int, start: int, end: int) -> tuple[int, int]:
+def _remap_span(
+    full_text: str, quote: str, chunk_offset: int, start: int, end: int
+) -> tuple[int, int]:
     """Remap chunk-relative offsets into full_text coordinates with exact substring fallback."""
     global_start = chunk_offset + start
     global_end = chunk_offset + end
@@ -138,8 +142,8 @@ def merge_chunk_extractions(
 ) -> Extraction:
     """Remap spans to full_text coordinates and deduplicate overlapping chunk extractions."""
     merged_items: list[Candidate] = []
-    item_keys: dict[tuple[str, str | None, str], int] = {}
-    quote_seen: set[tuple[str, str | None, str]] = set()
+    item_keys: dict[tuple, int] = {}
+    quote_seen: set[tuple] = set()
 
     merged_decisions: list[DecisionItem] = []
     decision_keys: set[str] = set()
@@ -163,8 +167,17 @@ def merge_chunk_extractions(
                 )
             remapped_item = item.model_copy(update={"evidence": remapped_ev})
             primary_quote = _norm_key(remapped_ev[0].quote) if remapped_ev else ""
-            dedup_key = (remapped_item.operation, remapped_item.target_task_id, _norm_key(remapped_item.title))
-            quote_key = (remapped_item.operation, remapped_item.target_task_id, primary_quote)
+            # Same title is not the same commitment across owners or recurring due dates.
+            owner = remapped_item.owner_ref or remapped_item.patch.owner_id or ""
+            due = str(remapped_item.patch.due_date or remapped_item.deadline_raw or "")
+            identity = (
+                remapped_item.operation,
+                remapped_item.target_task_id,
+                _norm_key(owner),
+                _norm_key(due),
+            )
+            dedup_key = (*identity, _norm_key(remapped_item.title))
+            quote_key = (*identity, primary_quote)
             if quote_key in quote_seen:
                 continue
             if dedup_key in item_keys:
@@ -172,7 +185,9 @@ def merge_chunk_extractions(
                 existing = merged_items[existing_idx]
                 # Prefer the candidate carrying richer metadata (owner_ref or deadline_raw).
                 existing_score = int(bool(existing.owner_ref)) + int(bool(existing.deadline_raw))
-                new_score = int(bool(remapped_item.owner_ref)) + int(bool(remapped_item.deadline_raw))
+                new_score = int(bool(remapped_item.owner_ref)) + int(
+                    bool(remapped_item.deadline_raw)
+                )
                 if new_score > existing_score:
                     merged_items[existing_idx] = remapped_item
                 quote_seen.add(quote_key)

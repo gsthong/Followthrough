@@ -19,7 +19,7 @@ from app.auth import create_demo
 from app.config import settings
 from app.db import Base, Evidence, Proposal, SourceEvent, TaskEvidence, Workspace, get_db
 from app.main import app
-from app.ocr import MAX_IMAGE_BYTES, detect_image_mime, ocr_upload
+from app.ocr import MAX_IMAGE_BYTES, detect_image_mime, extract_text_from_image, ocr_upload
 from app.workflow import create_task, mutate
 
 _PNG_1X1 = (
@@ -178,7 +178,11 @@ def test_ocr_upload_guardrails_and_mock_vision(api_client, monkeypatch):
             seen.append(json.loads(request.content))
             return httpx.Response(
                 200,
-                json={"choices": [{"message": {"content": "Bảo: An chốt slide trước 17h thứ Sáu nhé."}}]},
+                json={
+                    "choices": [
+                        {"message": {"content": "Bảo: An chốt slide trước 17h thứ Sáu nhé."}}
+                    ]
+                },
             )
 
         f_ok = UploadFile(file=io.BytesIO(_PNG_1X1), filename="zalo.png")
@@ -189,8 +193,60 @@ def test_ocr_upload_guardrails_and_mock_vision(api_client, monkeypatch):
         assert out["ingested"] is False
         assert out["mime"] == "image/png"
         assert "An chốt slide" in out["text"]
-        assert seen[0]["messages"][1]["content"][1]["image_url"]["url"].startswith("data:image/png;base64,")
+        assert seen[0]["messages"][1]["content"][1]["image_url"]["url"].startswith(
+            "data:image/png;base64,"
+        )
         assert not db.new and not db.dirty and not db.deleted
+
+
+def test_ocr_provider_stream_output_is_bounded_before_json(monkeypatch):
+    monkeypatch.setattr(settings, "llm_base_url", "https://vision.invalid/v1")
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr("synthetic-key"))
+    monkeypatch.setattr(settings, "llm_model", "vision-test")
+
+    def handler(request):
+        return httpx.Response(200, content=b"x" * (128 * 1024 + 1))
+
+    with pytest.raises(HTTPException) as error:
+        extract_text_from_image(_PNG_1X1, "image/png", transport=httpx.MockTransport(handler))
+    assert error.value.status_code == 503
+    assert error.value.detail == "AI_OUTPUT_LIMIT"
+
+
+def test_ocr_provider_does_not_block_event_loop(api_client, monkeypatch):
+    import threading
+
+    _client, factory, payload, _other = api_client
+    monkeypatch.setattr(settings, "llm_base_url", "https://vision.invalid/v1")
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr("synthetic-key"))
+    monkeypatch.setattr(settings, "llm_model", "vision-test")
+    entered, release = threading.Event(), threading.Event()
+
+    def blocking_provider(raw, mime, *, transport=None):
+        entered.set()
+        assert release.wait(1), "event loop failed to release background OCR thread"
+        return "An: Nội dung thử nghiệm."
+
+    monkeypatch.setattr("app.ocr.extract_text_from_image", blocking_provider)
+
+    async def verify(db, workspace):
+        async def heartbeat():
+            for _ in range(100):
+                if entered.is_set():
+                    release.set()
+                    return
+                await asyncio.sleep(0.005)
+            raise AssertionError("background OCR thread never started")
+
+        upload = UploadFile(file=io.BytesIO(_PNG_1X1), filename="synthetic.png")
+        result, _ = await asyncio.gather(
+            ocr_upload(db, workspace, upload, payload["project"]["id"], True), heartbeat()
+        )
+        assert result["text"] == "An: Nội dung thử nghiệm."
+        assert result["ingested"] is False
+
+    with factory() as db:
+        asyncio.run(verify(db, db.get(Workspace, payload["workspace"]["id"])))
 
 
 def test_public_workspace_templates_seed_correct_project_names():
@@ -215,7 +271,11 @@ def test_public_workspace_templates_seed_correct_project_names():
             ):
                 r = client.post(
                     "/v1/workspaces/public",
-                    json={"workspace_name": f"Team {tmpl}", "display_name": "Minh", "template": tmpl},
+                    json={
+                        "workspace_name": f"Team {tmpl}",
+                        "display_name": "Minh",
+                        "template": tmpl,
+                    },
                 )
                 assert r.status_code == 201, r.text
                 assert r.json()["project"]["name"] == expected_name
