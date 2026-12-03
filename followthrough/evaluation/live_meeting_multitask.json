@@ -1,0 +1,32 @@
+{
+  "mode": "LIVE_AI",
+  "fixture_mode": false,
+  "synthetic": true,
+  "source_id": "b0799212-3bba-4f52-9d68-f457eea98754",
+  "tasks": [
+    {
+      "id": "7a7d63d4-2b77-4ee1-a5c1-ccbcbc0e59b3",
+      "title": "Chuẩn bị slide báo cáo",
+      "owner_name": "Tuấn",
+      "due_date": "2026-12-06"
+    },
+    {
+      "id": "c7035ec4-cf0f-43ec-a6d6-c59b54b74c66",
+      "title": "Viết tài liệu API thanh toán",
+      "owner_name": "An",
+      "due_date": "2026-12-05"
+    }
+  ],
+  "pending": [
+    {
+      "operation": "ASK_CLARIFICATION",
+      "title": "Việc kiểm thử tích hợp",
+      "uncertainties": [
+        "Chưa được xác định người thực hiện; cần trưởng nhóm phân công."
+      ]
+    }
+  ],
+  "minutes_confirmed_tasks": 2,
+  "elapsed_seconds": 29.94,
+  "limitations": "One authored live meeting acceptance; not independent benchmark or live messenger/destination proof."
+}

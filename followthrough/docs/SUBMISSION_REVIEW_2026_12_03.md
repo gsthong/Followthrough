@@ -23,5 +23,8 @@ Contributor120eventbenchmarkartifactreviewed, reportedB2operationaccuracy70%; sm
 ActualSSHDec3 worksfrom117.5.143.190; VPSactive /opt/followthrough-releases/d82bdb0 and all7containersup, publicreadyHTTP200. Backups/stagedrelease/onlychangedservicerestart per FINAL_DEPLOYMENT_PLAN.md; don'toverwrite.env ordeletevolumes. Existinglocal+cloudSlackreceiversmustnotrunconcurrentlyforsameapp; chooseoneauthoritativeworker beforelivejudge.
 Judgeguide JUDGE_SLACK_GUIDE.md: separatekindshowcase/channel, verifiedordinarymembers, no operator/root/providercredentials,inviteorhostedscreen-sharefallback. HubjointrialindependentforjudgeswithoutSlack.
 
+## Actual public deployment acceptance
+Deployed reviewed commit a84498d to /opt/followthrough-releases/a84498d, backup final-20261203T104008Z; preserved93existingtasks/env/router/DBvolume. APIhealthy, sixpublicroutes200aftertransientrestart502. LocalSlackreceiverstopped. RealpublicHTTPSmeeting29.94sPASS2tasks(An05Dec/Tuấn06Dec),unknownownerpendingclarification,negateddecisionnotcreated,minutes2confirmed. Realpublicbrowserdemostart/Today/workflownavigationPASSzeropageerrors. Sanitizedresult evaluation/live_meeting_multitask.json. This acceptance supersedes pendingnewruntimegate, not earlierfailedlocalproviderobservations.
+
 ## Still open
 ActualGoogleOAuthconsent/eventwrite, nativeDiscordinstallation, latency/providerstability, fullmulti-taskasyncacceptance, newreleaseexternalbrowserafterdeploy. Theseareexplicitgates,notpermissiontoinventdemoresult. No moreplatform/dashboardfeaturesbeforedeadline.
