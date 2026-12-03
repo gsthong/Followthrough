@@ -2,6 +2,31 @@
 
 Review date: 2026-12-03. This guide describes actual supported paths, not proof of a live installation. Organizer supplies the real Slack invitation, channel and Hub URL privately; no URL/token invented here. Judges never need an LLM API key, app token, signing secret, operator token or backend admin credential.
 
+## Verified showcase baseline — 2026-12-03
+
+The public deployment now has a verified showcase baseline; see `DEMO.md` for the
+five-minute runbook. In short:
+
+- Public Hub: `https://followthrough.3-107-40-202.sslip.io`; `/api/ready` returned
+  HTTP 200 with `database=true`, `llm_configured=true`.
+- Showcase workspace `48a504f0-8633-43d8-a481-ec32b487eb41`, project
+  `2f9696d1-4dea-431c-8259-10fd2e8fbed7`, join code `2AX3-E8ER` (member role,
+  expires 2027-01-01).
+- Slack `connected` to channel `C0CMSBBR23H`; Trello `connected` with write
+  authorization to board `6b0e2993614f9e7cde9659f2`; ASR `configured`.
+- A real meeting-transcript job (`5b3039b8-569a-4af7-8285-bd89a3fdcb8e`) finished
+  with `model_status=LIVE_AI` and produced a grounded `CREATE` proposal; accepting it
+  created canonical task `86e65301-b53c-4458-bad1-475e1657924d` and synced the same
+  task to Trello card `FU7AHCf6`.
+- The existing task `99253de3-2893-4e8d-856d-3368d58e82d6` keeps real Slack evidence
+  plus a labelled manual correction and remains synced to its original Trello card.
+
+Known limits: the Trello board is still `org` visibility, so use screen share unless
+the owner makes it public; the joined account is a member, not admin; and the Slack
+phrase with a time of day (`thứ 5 13h00`) produced an empty-patch `PATCH` proposal with
+a due-date clarification instead of an automatic due-date change. The deterministic
+due-date model is date-only. Do not claim that Slack time-of-day path works.
+
 ## Operator setup before inviting judges
 
 1. Use a dedicated Slack sandbox and a FOLLOWTHROUGH workspace with `kind=showcase`, `synthetic=false`. Use fictional meeting/task content only. A shared showcase is visible to its participants: never put private customer or employee data there. Keep unrelated production channels disconnected.

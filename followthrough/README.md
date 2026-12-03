@@ -7,7 +7,7 @@ Active product replacing BEFORE. BEFORE remains recoverable on Gitbranch archive
 ## What actually exists
 Vietnamese Next.js hub and FastAPI/SQLAlchemy/PostgreSQL canonical task service. Persistent sources/jobs, proposals, exact quote evidence, task versions/history, manual locks, undo and transactional outbox. Separate durable extraction worker and Trello sink process. Slack signed event/shortcut/command adapter uses same DB/engine, not separate task store. Trello stable canonical-marker mapping/create/update/read/reconcile and configured Done-list pull.
 
-**Current live external status:** no owner LLM/Slack/Trello/ASR credentials supplied. Custom AI input returns honest AI_UNAVAILABLE; manual tasks work. Fixed fictional lifecycle replay is explicitly **DEMO_FIXTURE**, not model inference or connected Slack. Adapter tests fake HTTP, never passed off as real integrations. No public URL deployed; local loopback URL not judge-accessible cloud.
+**Current live external status (2026-12-03):** public test deployment at `https://followthrough.3-107-40-202.sslip.io` is reachable; `/api/ready` reports database and LLM configured. In the showcase workspace Slack and Trello are connected (Trello writes explicitly authorized) and ASR is configured; a live Vietnamese meeting transcript produced a grounded CREATE proposal, and its accepted task synced to Trello. Google Calendar, Discord and Telegram remain setup_required. Manual CRUD works without a model; fixed fictional lifecycle replays remain explicitly **DEMO_FIXTURE**. Known limit: due dates are date-only, so a time-of-day phrase such as `thứ 5 13h00` stays a clarification; the Trello board is org-visible pending owner action. Verified runbook: `docs/DEMO.md`.
 
 ## Local run
 Requirements Node>=20.9/npm, uv/Python3.12, Docker for PostgreSQL16. No GPU/training/vectorDB/Redis required.
@@ -62,7 +62,7 @@ cd ../..
 python3 scripts/smoke.py
 ```
 
-See docs/TEST_REPORT.md for actualcounts/failures, not intendedcommands. Fixtureengine tests do not establish liveAIquality. RealLLMbenchmark notrunwithoutcredentials; no inventedaccuracyorcost. Semanticshortlistlexical+modelrelationnotembeddings; recurring/ambiguouscasesreview. Dateparserboundedexplicitphrases, ambiguousdatekeptunknown. TrelloremoteCASraceandsetupflowlimitsdisclosed. CI/productionreleasepathsbeingupdated, notdeployed.
+See docs/TEST_REPORT.md for actualcounts/failures, not intendedcommands. Fixtureengine tests do not establish liveAIquality. RealLLMbenchmark notrunwithoutcredentials; no inventedaccuracyorcost. Semanticshortlistlexical+modelrelationnotembeddings; recurring/ambiguouscasesreview. Dateparserboundedexplicitphrases, ambiguousdatekeptunknown. TrelloremoteCASraceandsetupflowlimitsdisclosed. CI and production release are deployed at `a84498d`; merged checkpoint `69a21cf`; public deployment details in `docs/DEMO.md`.
 
 ## Licensing/reuse/AI tools
 Next.js/React/TypeScript(MIT), FastAPI/Pydantic/SQLAlchemy(MIT), psycopg(LGPL3),httpx(BSD3),Uvicorn(BSD3),PostgreSQLlicense,Playwright(Apache2),uv(MIT/Apache2),pytest(MIT),Ruff(MIT). Exactlockfilesinappsandconnectors. NoofficialMoMologo/endorsement, no realcustomerdata. Fixturesauthoredfictional. ProductcodeassistedbyDeepSeekHarness(cx/gpt-6.1-solleadanddelegatedagents), reviewed/testednotassumedcorrect. No externalmodelbundled; operatorchoosescompatibleauthorizedAPI. Ownerhasnotselectedlicensefornewprojectcode; do notpubliclyrelicenseorpushwithoutpermission.

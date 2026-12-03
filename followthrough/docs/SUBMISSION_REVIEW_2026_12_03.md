@@ -1,5 +1,11 @@
 # Final submission review —2026-12-03
 
+**Closure status (2026-12-03 18:30 Asia/Ho_Chi_Minh):** PR #16 was merged into
+`followthrough` at `69a21cf`; `master` was fast-forwarded to the same commit and
+pushed; no PR remains open. The public deployment runs release `a84498d` (the merge
+delta is docs/evidence only). The verified showcase loop and its limits are recorded
+in `PROJECT_STATE.md` and `DEMO.md`.
+
 ## Source integration
 Fetched and preserved contributor stack PR11→12→13→14, latest066d4f5, via fast-forward onto integration/submission-final. PRs remain OPEN at audit; no claim previouslymerged. UI changes kept; no redesign/rewrite. User authorized pull/merge after verification. Existingbefore/master recovery unchanged.
 
