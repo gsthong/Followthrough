@@ -62,7 +62,7 @@ cd ../..
 python3 scripts/smoke.py
 ```
 
-See docs/TEST_REPORT.md for actualcounts/failures, not intendedcommands. Fixtureengine tests do not establish liveAIquality. RealLLMbenchmark notrunwithoutcredentials; no inventedaccuracyorcost. Semanticshortlistlexical+modelrelationnotembeddings; recurring/ambiguouscasesreview. Dateparserboundedexplicitphrases, ambiguousdatekeptunknown. TrelloremoteCASraceandsetupflowlimitsdisclosed. CI and production release are deployed at `a84498d`; merged checkpoint `69a21cf`; public deployment details in `docs/DEMO.md`.
+See docs/TEST_REPORT.md for actualcounts/failures, not intendedcommands. Fixtureengine tests do not establish liveAIquality. RealLLMbenchmark notrunwithoutcredentials; no inventedaccuracyorcost. Semanticshortlistlexical+modelrelationnotembeddings; recurring/ambiguouscasesreview. Dateparserboundedexplicitphrases, ambiguousdatekeptunknown. TrelloremoteCASraceandsetupflowlimitsdisclosed. CI and production release are deployed at `a84498d`; merged checkpoint `69a21cf`; later feature checkpoint `45e1a40` adds per-person `.ics` export and an HR review queue but is not deployed; public deployment details in `docs/DEMO.md`.
 
 ## Licensing/reuse/AI tools
 Next.js/React/TypeScript(MIT), FastAPI/Pydantic/SQLAlchemy(MIT), psycopg(LGPL3),httpx(BSD3),Uvicorn(BSD3),PostgreSQLlicense,Playwright(Apache2),uv(MIT/Apache2),pytest(MIT),Ruff(MIT). Exactlockfilesinappsandconnectors. NoofficialMoMologo/endorsement, no realcustomerdata. Fixturesauthoredfictional. ProductcodeassistedbyDeepSeekHarness(cx/gpt-6.1-solleadanddelegatedagents), reviewed/testednotassumedcorrect. No externalmodelbundled; operatorchoosescompatibleauthorizedAPI. Ownerhasnotselectedlicensefornewprojectcode; do notpubliclyrelicenseorpushwithoutpermission.

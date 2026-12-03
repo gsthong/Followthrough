@@ -7,8 +7,8 @@ fixture replay. The only fictional content is the test conversation itself.
 ## What is live
 
 - Public Hub: **https://followthrough.3-107-40-202.sslip.io**
-- Product release on the VPS: `a84498d`; docs follow-ups after it
-  (product code unchanged; the delta is docs/evidence only).
+- Product release on the VPS: `a84498d`. Later product code through `45e1a40`
+  (per-person calendar, HR review queue) is merged but **not deployed**; see below.
 - `/api/ready`: HTTP 200, `database=true`, `llm_configured=true`,
   `model_status=LIVE_CONFIGURED`.
 - Showcase workspace: `48a504f0-8633-43d8-a481-ec32b487eb41`
@@ -22,6 +22,22 @@ fixture replay. The only fictional content is the test conversation itself.
 The Trello board is currently `org` visibility, so external judges cannot open it
 directly. Either the owner switches it to public read-only, or the demo uses screen
 share. Do not claim it is publicly viewable.
+
+## Merged after the live release — not on the public URL yet
+
+Commit `45e1a40` adds, and CI verifies, these source-level features:
+
+- `GET /api/v1/calendar/ics?person_id=<workspace-person-id>` returns only that
+  person's non-cancelled tasks with due dates. Today shows `Lịch nhóm (.ics)` and
+  `Lịch của tôi`; `/tasks` mirrors the owner filter into a `Lịch của <tên>` link; each
+  HR person card has a `Lịch` link in workspace mode.
+- `/nhan-su` adds a read-only `Chờ HR duyệt` queue from pending proposals, with a
+  `Duyệt trong Hộp thư` link to `/inbox`. It never approves automatically.
+
+These changes are **not in release `a84498d`**. Do not click those buttons during a
+live judging session until the owner restores SSH and redeploys. Google Calendar OAuth,
+SMTP, and automatic email invites are still not implemented; the `.ics` file is a manual
+export, and Google Calendar remains `setup_required`.
 
 ## Five-minute demo path (verified)
 
@@ -80,6 +96,9 @@ Slack mutation that did not happen.
   configured, and transcript import is the verified path used here.
 - Do not present the 4-card board as 4 tasks from this workspace. It contains cards
   from other test workspaces too; use the canonical markers.
+- Do not claim the public deployment has per-person calendar links or the HR review
+  queue. They are merged in `45e1a40` after the deployed release and need a redeploy.
+  There is one shared Trello board, not a separate board per person.
 
 ## Reproduce the verified evidence
 

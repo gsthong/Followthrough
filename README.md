@@ -14,7 +14,7 @@ docker compose up -d --wait
 
 Local hub: **http://127.0.0.1:3100**. API/OpenAPI: **http://127.0.0.1:8100/docs**. PostgreSQL, API, durable extraction worker, Trello sink and web share one canonical database/pipeline.
 
-Public test deployment: **https://followthrough.3-107-40-202.sslip.io** (verified 2026-12-03; release `a84498d` plus docs follow-ups). Five-minute judge flow and exact verified IDs: [DEMO](followthrough/docs/DEMO.md).
+Public test deployment: **https://followthrough.3-107-40-202.sslip.io** (release `a84498d`, verified 2026-12-03; later feature checkpoint `45e1a40` is merged but not deployed). Five-minute judge flow and exact verified IDs: [DEMO](followthrough/docs/DEMO.md).
 
 Root commands now target FOLLOWTHROUGH:
 
