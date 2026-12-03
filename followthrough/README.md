@@ -6,7 +6,7 @@ Active product replacing BEFORE. BEFORE remains recoverable on Gitbranch archive
 
 ## Giám khảo dùng Hub
 
-- Mở sản phẩm: https://followthrough.3-107-40-202.sslip.io
+- Mở sản phẩm: https://followthrough.3-107-40-202.sslip.io/gioi-thieu
 - Tham gia showcase bằng tên riêng: https://followthrough.3-107-40-202.sslip.io/join/2AX3-E8ER . Lưu mã cá nhân để vào lại; không cần API key, tài khoản Slack hay quyền quản trị.
 - Vào Công việc và Inbox AI → Đã duyệt để xem task có nguồn và card đã đồng bộ. Vào Ghi nhận để gửi biên bản mới, xác nhận consent, theo dõi job và duyệt đề xuất theo quyền.
 - Câu thử: `Nguyễn Thanh Hậu: Tôi nhận chuẩn bị bảng đối chiếu kết quả thử nghiệm, hạn ngày 10/12/2026.` Dùng tên thành viên có sẵn và ngày đầy đủ; nội dung mơ hồ phải làm rõ.
@@ -18,7 +18,7 @@ Active product replacing BEFORE. BEFORE remains recoverable on Gitbranch archive
 ## What actually exists
 Vietnamese Next.js hub and FastAPI/SQLAlchemy/PostgreSQL canonical task service. Persistent sources/jobs, proposals, exact quote evidence, task versions/history, manual locks, undo and transactional outbox. Separate durable extraction worker and Trello sink process. Slack signed event/shortcut/command adapter uses same DB/engine, not separate task store. Trello stable canonical-marker mapping/create/update/read/reconcile and configured Done-list pull.
 
-**Current live external status (2026-12-03):** public test deployment at `https://followthrough.3-107-40-202.sslip.io` is reachable; `/api/ready` reports database and LLM configured. In the showcase workspace Slack and Trello are connected (Trello writes explicitly authorized) and ASR is configured; a live Vietnamese meeting transcript produced a grounded CREATE proposal, and its accepted task synced to Trello. Google Calendar, Discord and Telegram remain setup_required. Manual CRUD works without a model; fixed fictional lifecycle replays remain explicitly **DEMO_FIXTURE**. Known limit: due dates are date-only, so a time-of-day phrase such as `thứ 5 13h00` stays a clarification; the Trello board is org-visible pending owner action. Verified runbook: `docs/DEMO.md`.
+**Current live external status (2026-12-03):** public test deployment at `https://followthrough.3-107-40-202.sslip.io/gioi-thieu` is reachable; `/api/ready` reports database and LLM configured. In the showcase workspace Slack and Trello are connected (Trello writes explicitly authorized) and ASR is configured; a live Vietnamese meeting transcript produced a grounded CREATE proposal, and its accepted task synced to Trello. Google Calendar, Discord and Telegram remain setup_required. Manual CRUD works without a model; fixed fictional lifecycle replays remain explicitly **DEMO_FIXTURE**. Known limit: due dates are date-only, so a time-of-day phrase such as `thứ 5 13h00` stays a clarification; the Trello board is org-visible pending owner action. Verified runbook: `docs/DEMO.md`.
 
 ## Local run
 Requirements Node>=20.9/npm, uv/Python3.12, Docker for PostgreSQL16. No GPU/training/vectorDB/Redis required.
