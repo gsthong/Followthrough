@@ -75,8 +75,18 @@ export default function Today() {
         <div className="heading-actions">
           <a className="button secondary" href="/api/v1/calendar/ics" download="followthrough.ics">
             <Icon name="clock" size={16} />
-            Tải lịch (.ics)
+            Lịch nhóm (.ics)
           </a>
+          {hub.session && (
+            <a
+              className="button secondary"
+              href={`/api/v1/calendar/ics?person_id=${encodeURIComponent(hub.session.person.id)}`}
+              download="followthrough-cua-toi.ics"
+            >
+              <Icon name="clock" size={16} />
+              Lịch của tôi
+            </a>
+          )}
           <button type="button" className="button secondary" onClick={buildDigest}>
             <Icon name="source" size={16} />
             Sao chép bản chốt (Zalo/Slack)

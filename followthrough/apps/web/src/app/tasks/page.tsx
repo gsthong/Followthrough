@@ -50,6 +50,16 @@ export default function Tasks() {
       (!projectFilter || task.project_id === projectFilter),
   );
 
+  const ownerName = hub.people.find(person => person.id === ownerFilter)?.display_name;
+  const icsHref = ownerFilter
+    ? `/api/v1/calendar/ics?person_id=${encodeURIComponent(ownerFilter)}`
+    : '/api/v1/calendar/ics';
+  const icsLabel = ownerFilter
+    ? ownerName
+      ? `Lịch của ${ownerName}`
+      : 'Lịch cá nhân'
+    : 'Lịch nhóm (.ics)';
+
   const copyDigest = async () => {
     const text = [
       `📋 DANH SÁCH CÔNG VIỆC (${tasks.length}) — ${
@@ -114,9 +124,13 @@ export default function Tasks() {
           <p>Đưa việc tiến lên, không để cập nhật bị trôi hoặc nhân bản trong hội thoại.</p>
         </div>
         <div className="heading-actions">
-          <a className="button secondary" href="/api/v1/calendar/ics" download="followthrough.ics">
+          <a
+            className="button secondary"
+            href={icsHref}
+            download={ownerFilter ? 'followthrough-lich-ca-nhan.ics' : 'followthrough.ics'}
+          >
             <Icon name="clock" size={16} />
-            Tải lịch (.ics)
+            {icsLabel}
           </a>
           <button type="button" className="button secondary" onClick={copyDigest}>
             <Icon name="source" size={16} />

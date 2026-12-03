@@ -17,3 +17,16 @@ test('SIMULATED HR scope change clears prior tenant and labels demo workspace sy
  await expect.poll(async()=>await page.locator('.workspace-label strong').innerText(),{timeout:12000}).toBe('Workspace b');
  await expect(page.locator('.hr-table')).not.toContainText('NỘI DUNG WORKSPACE A');await expect(page.locator('.hr-table')).toContainText('NỘI DUNG WORKSPACE B');await expect(page.locator('.hr-sample-banner')).toHaveCount(0);
 });
+// SIMULATED pending proposal is visible to HR as review-only and links to Inbox without mutations.
+test('SIMULATED HR review queue shows pending proposals and links to Inbox',async({page})=>{
+ const writes:string[]=[];page.on('request',request=>{if(!['GET','HEAD','OPTIONS'].includes(request.method())&&request.url().includes('/api/'))writes.push(request.method());});
+ const session={workspace:{id:'ws-a',name:'Workspace A',timezone:'Asia/Ho_Chi_Minh',automation_policy:'observe'},project:{id:'p-a',name:'Dự án thử'},person:{id:'u-a',display_name:'Người thử',role:'admin'},synthetic:false,kind:'showcase'};
+ const proposal={id:'pr-1',project_id:'p-a',operation:'CREATE',target_id:null,expected_version:null,patch:{title:'Gửi báo cáo cho ban giám khảo'},evidence:[{id:'ev-1',source_event_id:'src-1',quote:'Em sẽ gửi báo cáo trước ngày 05/12/2026.',char_start:0,char_end:40,provider:'meeting',occurred_at:'2026-12-03T00:00:00Z',source_url:null,unavailable:false}],reason_codes:[],status:'pending',title:'Gửi báo cáo cho ban giám khảo',uncertainties:[],created_at:'2026-12-03T00:00:00Z'};
+ await page.route('**/api/**',async route=>{const path=new URL(route.request().url()).pathname;const body=path==='/api/v1/session'?session:path==='/api/v1/projects'?{items:[session.project]}:path==='/api/v1/people'?{items:[session.person]}:path==='/api/v1/proposals'?{items:[proposal]}:path==='/api/v1/tasks'?{items:[]}:path==='/api/v1/briefs/today'?{due_today:[],overdue:[],waiting:[],needs_review:1,summary:'Mô phỏng'}:path==='/api/ready'?{database:true,llm_configured:false,model_status:'UNAVAILABLE',worker:'SIMULATED'}:{items:[]};return route.fulfill({contentType:'application/json',body:JSON.stringify(body)});});
+ await page.goto('/nhan-su');
+ await page.getByRole('button',{name:'Không gian hiện tại'}).click();
+ await expect(page.locator('#hr-review')).toContainText('Chờ HR duyệt');
+ await expect(page.locator('#hr-review')).toContainText('Gửi báo cáo cho ban giám khảo');
+ await expect(page.locator('#hr-review').getByRole('link',{name:'Duyệt trong Hộp thư'})).toHaveAttribute('href','/inbox');
+ expect(writes).toEqual([]);
+});

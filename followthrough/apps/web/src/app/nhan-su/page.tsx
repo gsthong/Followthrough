@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useHub } from '@/components/workspace';
 import { Icon } from '@/components/icons';
-import { dateOnly, todayDate } from '@/lib/api';
+import { dateOnly, operationLabel, todayDate } from '@/lib/api';
 import { sampleSource } from '@/lib/hr/sample-data';
 import { workspaceSource } from '@/lib/hr/workspace-source';
 import { channelText, statusText, type HrActivity, type HrDataset, type HrSource, type HrStatus, type HrTask } from '@/lib/hr/types';
@@ -28,6 +28,7 @@ const kindText: Record<HrActivity['kind'], string> = { created: 'Tạo việc', 
 
 export default function HrDashboard() {
   const hub = useHub();
+  const pendingProposals = hub.proposals.filter(proposal => proposal.status === 'pending');
   const [sourceId, setSourceId] = useState('sample');
   const [rawData, setData] = useState<HrDataset | null>(null); const [loadedScope, setLoadedScope] = useState(''); const requestVersion = useRef(0);
   const [error, setError] = useState('');
@@ -106,10 +107,28 @@ export default function HrDashboard() {
         </div>
       </section>
 
+      {hub.session && <section className="hr-section" id="hr-review">
+        <div className="section-title"><h2>Chờ HR duyệt</h2><small className="muted">{pendingProposals.length} đề xuất</small></div>
+        <div className="panel hr-review">
+          {pendingProposals.length === 0
+            ? <p className="hr-muted hr-empty">Không có đề xuất nào đang chờ. <Link href="/inbox" className="link-button">Mở Hộp thư</Link></p>
+            : <>
+              <p className="hr-review-note">Các đề xuất dưới đây chưa thay đổi công việc. HR hoặc người phụ trách cần duyệt trong Hộp thư trước khi chúng trở thành task và đồng bộ sang Trello.</p>
+              <ul className="hr-review-list">
+                {pendingProposals.slice(0, 5).map(proposal => <li key={proposal.id}>
+                  <div><strong>{proposal.title}</strong><small>{operationLabel[proposal.operation] || 'Đề xuất cần kiểm tra'} · {proposal.evidence.length} nguồn</small></div>
+                  <Link href="/inbox" className="button secondary">Duyệt trong Hộp thư</Link>
+                </li>)}
+              </ul>
+              {pendingProposals.length > 5 && <Link href="/inbox" className="link-button">Xem tất cả {pendingProposals.length} đề xuất</Link>}
+            </>}
+        </div>
+      </section>}
+
       <section className="hr-section">
         <div className="section-title"><h2>Ai đang làm gì</h2><small className="muted">{view.people.length} người</small></div>
         <div className="hr-people">{view.people.map(item => <article key={item.id} className="panel hr-person">
-          <div className="hr-person-head"><span className="hr-avatar" style={{ background: view.color(item.id) }}>{initial(item.name)}</span><div><strong>{item.name}</strong>{item.role && <small>{item.role}</small>}</div><button type="button" className="link-button" onClick={() => { setPerson(item.id); setShown(PAGE); jump('hr-activity'); }}>Xem hoạt động</button></div>
+          <div className="hr-person-head"><span className="hr-avatar" style={{ background: view.color(item.id) }}>{initial(item.name)}</span><div><strong>{item.name}</strong>{item.role && <small>{item.role}</small>}</div><span className="hr-person-actions"><button type="button" className="link-button" onClick={() => { setPerson(item.id); setShown(PAGE); jump('hr-activity'); }}>Xem hoạt động</button>{source.id === 'workspace' && <a className="link-button" href={`/api/v1/calendar/ics?person_id=${encodeURIComponent(item.id)}`} download="followthrough-lich-ca-nhan.ics">Lịch</a>}</span></div>
           <div className="hr-person-counts"><span><b>{item.counts.todo}</b> chưa làm</span><span><b>{item.counts.doing}</b> đang làm</span><span><b>{item.counts.done}</b> đã xong</span></div>
           <div className="hr-bar small"><span className="done" style={{ width: `${item.total ? item.counts.done / item.total * 100 : 0}%` }}/><span className="doing" style={{ width: `${item.total ? item.counts.doing / item.total * 100 : 0}%` }}/></div>
           {item.doing.length > 0 ? <ul className="hr-person-doing">{item.doing.slice(0, 2).map(task => <li key={task.id}>{task.title}{task.waiting && <span className="hr-waiting">đang chờ</span>}</li>)}</ul> : <p className="hr-muted">Không có việc đang làm.</p>}

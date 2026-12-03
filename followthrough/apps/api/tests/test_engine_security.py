@@ -310,6 +310,7 @@ def test_persona_switch_colleague_token_and_calendar_ics_endpoints():
             client.headers["Authorization"] = "Bearer " + payload["token"]
             people = client.get("/v1/people").json()["items"]
             an = next(p for p in people if p.get("display_name") == "An")
+            tuan = next(p for p in people if p.get("display_name") == "Tuấn")
             switched = client.post("/v1/session/switch-person", json={"person_id": an["id"]})
             assert switched.status_code == 200
             assert switched.json()["person"]["id"] == an["id"]
@@ -336,6 +337,35 @@ def test_persona_switch_colleague_token_and_calendar_ics_endpoints():
             assert "BEGIN:VCALENDAR" in ics.text
             assert "SUMMARY:Đối soát VietQR cuối ngày" in ics.text
             assert "DTSTART;VALUE=DATE:20261130" in ics.text
+
+            an_task = client.post(
+                "/v1/tasks",
+                json={
+                    "project_id": payload["project"]["id"],
+                    "title": "Việc riêng của An",
+                    "owner_id": an["id"],
+                    "due_date": "2026-12-04",
+                },
+            )
+            assert an_task.status_code == 201
+            tuan_task = client.post(
+                "/v1/tasks",
+                json={
+                    "project_id": payload["project"]["id"],
+                    "title": "Việc riêng của Tuấn",
+                    "owner_id": tuan["id"],
+                    "due_date": "2026-12-06",
+                },
+            )
+            assert tuan_task.status_code == 201
+            an_ics = client.get("/v1/calendar/ics", params={"person_id": an["id"]})
+            assert an_ics.status_code == 200
+            assert "SUMMARY:Việc riêng của An" in an_ics.text
+            assert "Việc riêng của Tuấn" not in an_ics.text
+            missing_person = client.get(
+                "/v1/calendar/ics", params={"person_id": "00000000-0000-0000-0000-000000000000"}
+            )
+            assert missing_person.status_code == 404
     finally:
         app.dependency_overrides.clear()
         engine.dispose()

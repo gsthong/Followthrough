@@ -835,7 +835,12 @@ def _ics_escape(value: str) -> str:
 
 @app.get("/v1/calendar/ics")
 @app.get("/v1/calendar.ics")
-def calendar_ics(project_id: str | None = None, context=Depends(current), db=Depends(get_db)):
+def calendar_ics(
+    project_id: str | None = None,
+    person_id: str | None = None,
+    context=Depends(current),
+    db=Depends(get_db),
+):
     query = select(Task).where(
         Task.workspace_id == context["workspace"].id,
         Task.status.notin_(["cancelled"]),
@@ -844,6 +849,9 @@ def calendar_ics(project_id: str | None = None, context=Depends(current), db=Dep
     if project_id:
         scoped(db, Project, project_id, context["workspace"].id)
         query = query.where(Task.project_id == project_id)
+    if person_id:
+        scoped(db, Person, person_id, context["workspace"].id)
+        query = query.where(Task.owner_id == person_id)
     rows = db.scalars(query.order_by(Task.due_date.asc(), Task.updated_at.desc()).limit(200)).all()
     stamp = now().strftime("%Y%m%dT%H%M%SZ")
     lines = [
