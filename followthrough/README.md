@@ -4,6 +4,17 @@
 
 Active product replacing BEFORE. BEFORE remains recoverable on Gitbranch archive/before; its pipeline/tests do not describe this product. Authoritative spec and current observed state in docs/MASTER_SPECIFICATION.md and docs/PROJECT_STATE.md.
 
+## Giám khảo dùng Hub
+
+- Mở sản phẩm: https://followthrough.3-107-40-202.sslip.io
+- Tham gia showcase bằng tên riêng: https://followthrough.3-107-40-202.sslip.io/join/2AX3-E8ER . Lưu mã cá nhân để vào lại; không cần API key, tài khoản Slack hay quyền quản trị.
+- Vào Công việc và Inbox AI → Đã duyệt để xem task có nguồn và card đã đồng bộ. Vào Ghi nhận để gửi biên bản mới, xác nhận consent, theo dõi job và duyệt đề xuất theo quyền.
+- Câu thử: `Nguyễn Thanh Hậu: Tôi nhận chuẩn bị bảng đối chiếu kết quả thử nghiệm, hạn ngày 10/12/2026.` Dùng tên thành viên có sẵn và ngày đầy đủ; nội dung mơ hồ phải làm rõ.
+- Trello đang giới hạn tổ chức; nhóm dùng screen share khi giám khảo chưa có quyền. Không gian mới tạo độc lập không tự có kết nối Trello của nhóm. Hub không tự tạo tài khoản Slack.
+- Chỉ dữ liệu hư cấu/được phép trong showcase dùng chung. Không gửi token, mật khẩu hoặc mã cá nhân lên chat. Nếu không đủ quyền duyệt, nhờ người phụ trách trình diễn.
+
+[Hướng dẫn PDF một trang](submission/FOLLOWTHROUGH_User_Guide_A4.pdf) · [Bản văn bản](submission/HUONG_DAN_GIAM_KHAO.txt) · Liên hệ: gsthong869@gmail.com.
+
 ## What actually exists
 Vietnamese Next.js hub and FastAPI/SQLAlchemy/PostgreSQL canonical task service. Persistent sources/jobs, proposals, exact quote evidence, task versions/history, manual locks, undo and transactional outbox. Separate durable extraction worker and Trello sink process. Slack signed event/shortcut/command adapter uses same DB/engine, not separate task store. Trello stable canonical-marker mapping/create/update/read/reconcile and configured Done-list pull.
 

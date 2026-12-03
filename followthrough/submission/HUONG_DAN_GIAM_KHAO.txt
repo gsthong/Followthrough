@@ -1,0 +1,23 @@
+FOLLOWTHROUGH — HƯỚNG DẪN DÙNG THỬ
+Từ hội thoại đến công việc có bằng chứng
+
+1. TRUY CẬP VÀ VÀO KHÔNG GIAN
+Sản phẩm: https://followthrough.3-107-40-202.sslip.io
+Không gian trình diễn: https://followthrough.3-107-40-202.sslip.io/join/2AX3-E8ER
+Nhập tên riêng để tham gia với quyền thành viên. Nếu tên đã tồn tại, chọn tên khác. Lưu mã cá nhân được cấp để vào lại; không cần mật khẩu, API key hay tài khoản Slack. Đây là không gian dùng chung có dữ liệu thử nghiệm, không nhập thông tin nhạy cảm. Nếu mã mời hết hạn, liên hệ nhóm hoặc chọn tạo không gian mới ở trang chủ; không gian mới chưa nối Trello của nhóm.
+
+2. XEM KẾT QUẢ ĐÃ CÓ
+Vào Hôm nay hoặc Công việc, mở “Gửi bản tổng kết demo cho ban giám khảo”. Kiểm tra người phụ trách, hạn, bằng chứng nguyên văn, lịch sử và trạng thái đồng bộ. Vào Inbox AI, chọn tab Đã duyệt để xem đề xuất đã được xác nhận. Nguồn là biên bản hay Slack được ghi riêng; tên project không phải loại nguồn.
+
+3. TỰ THỬ BIÊN BẢN HỌP VÀ DUYỆT
+Vào Ghi nhận nhanh/Ghi nhận, chọn biên bản hoặc nhập văn bản. Có thể dùng câu: “Nguyễn Thanh Hậu: Tôi nhận chuẩn bị bảng đối chiếu kết quả thử nghiệm, hạn ngày 10/12/2026.” Chỉ dùng người đã có trong danh sách Thành viên; dùng ngày đầy đủ, không chỉ giờ tương đối. Đọc nội dung, xác nhận đồng ý xử lý rồi gửi một lần. Theo dõi job đến khi thành công hoặc báo lỗi; thời gian phụ thuộc nhà cung cấp AI. Nội dung mơ hồ phải làm rõ, không mặc định đã giao việc.
+Vào Inbox AI, kiểm tra câu nguồn, người nhận và hạn trước khi Chấp nhận/Từ chối. Quyền duyệt tùy vai trò và loại thao tác; nếu không có quyền, nhờ người phụ trách trình diễn duyệt. Chỉ sau khi được xác nhận mới tính là công việc đã ghi nhận.
+
+4. THEO DÕI ĐỒNG BỘ VÀ TỔNG HỢP
+Mở task để xem UUID, phiên bản và evidence. Đợi trạng thái Trello là đã đồng bộ; xếp hàng chưa có nghĩa card đã tạo. Board thử nghiệm: https://trello.com/b/Agb4vyX4/followthrough-test . Board hiện giới hạn trong tổ chức; nếu không có quyền, nhóm sẽ trình chiếu card. Trang Luồng công việc/Nhân sự tổng hợp owner, hạn, blocker và lịch sử; không phải điểm đánh giá năng suất nhân viên.
+
+5. GIỚI HẠN VÀ PHƯƠNG ÁN DỰ PHÒNG
+Hub không phải Slack: muốn thử Slack trực tiếp cần tài khoản riêng và lời mời vào channel thử của nhóm. Video do nhóm cung cấp minh họa luồng; không dùng chung tài khoản quản trị. Deadline hiện lưu ngày, không tự đặt giờ họp. Google Calendar tự động, email mời, Discord/Telegram chưa được nghiệm thu live; .ics là xuất lịch thủ công. Dữ liệu mẫu ghi DEMO_FIXTURE không phải kết quả AI thật. Nếu AI lỗi, báo lỗi và dùng dữ liệu đã kiểm chứng hoặc thao tác thủ công có nhãn; không xem đó là AI thành công.
+
+Liên hệ nhóm: gsthong869@gmail.com
+Bản hướng dẫn ngày 03/12/2026. Chỉ thử với dữ liệu hư cấu/được phép; không gửi token hoặc mật khẩu.
