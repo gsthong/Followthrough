@@ -31,7 +31,7 @@ share. Do not claim it is publicly viewable.
      `https://trello.com/c/zCX7TREa/3-ch%E1%BB%91t-checklist-demo`
    - `Gửi bản tổng kết demo cho ban giám khảo` — 1 evidence item, version 1, synced to
      `https://trello.com/c/FU7AHCf6/4-g%E1%BB%ADi-b%E1%BA%A3n-t%E1%BB%95ng-k%E1%BA%BFt-demo-cho-ban-gi%C3%A1m-kh%E1%BA%A3o`
-2. **Open Inbox.** Show the accepted `CREATE` proposal for
+2. **Open Inbox and select the `Đã duyệt` tab.** Show the accepted `CREATE` proposal for
    `Gửi bản tổng kết demo cho ban giám khảo` with the exact Vietnamese quote, owner and
    due date. The proposal was produced by a real worker job with `model_status=LIVE_AI`
    (job `5b3039b8-569a-4af7-8285-bd89a3fdcb8e`), not a fixture.
