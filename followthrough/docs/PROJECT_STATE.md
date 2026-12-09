@@ -1,4 +1,22 @@
-# FOLLOWTHROUGH integrated checkpoint —2026-12-03
+# FOLLOWTHROUGH integrated checkpoint — 2026-12-09
+
+## Open-source self-hosted release (MIT) — 2026-12-09 Asia/Ho_Chi_Minh
+- **Git & License:**
+  - Milestone 1 (`1b1cffa`): keyless local OSS provider URL support (`localhost`, `127.0.0.1`, `::1`, `ollama`, `vllm`, `llama`, `llama-server`, `host.docker.internal`), bounded `LLM_FALLBACK_*` failover in `extraction.py` and `assistant.py`, and `_TIME_SUFFIX_RE` trailing-time Vietnamese date resolution (`thứ 5 13h00`, `29/11 17:00`, `cuối tuần 17h` clarification options).
+  - Milestone 2 (`5b3e886`): added `followthrough/compose.oss.yaml` (Ollama `qwen2.5:7b` + `nomic-embed-text` + `faster-whisper` local CPU ASR), `followthrough/compose.oss.gpu.yaml`, `followthrough/asr/preload.py`, `followthrough/asr/.dockerignore`, `followthrough/scripts/oss_setup.sh`, `Makefile` targets (`oss-up`, `oss-pull`, `oss-down`), and `.github/workflows/ci.yml` ASR + Compose validation jobs.
+  - Milestone 3 (this release): added **MIT License** (`LICENSE`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `CHANGELOG.md`, GitHub issue/PR/Dependabot templates, `followthrough/docs/SELF_HOSTING.md`, updated `README.md`, `followthrough/README.md`, `THIRD_PARTY_NOTICES.md`, `followthrough/docs/FEATURE_MATRIX.md`, and `followthrough/scripts/package_source.py`.
+- **Verification actually run locally (2026-12-09):**
+  - `cd followthrough/apps/api && uv run python -m app.migrate && TEST_DATABASE_URL=postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough uv run pytest -q` → **254 passed, 0 skipped**, 1 warning, 31.04s; `uv run ruff check app tests` → clean.
+  - `cd followthrough/connectors && uv run --python 3.12 --group dev pytest -q` → **76 passed**, 3.56s.
+  - `cd followthrough/asr && uv run --frozen --python 3.12 pytest -q` → **5 passed**, 0.87s; `uv run ruff check app.py worker.py preload.py tests` → clean; `docker compose -f followthrough/compose.yaml -f followthrough/compose.oss.yaml build asr` → built `followthrough-asr:latest` (`0.9s` cached, `1.184MB` context).
+  - `cd followthrough/apps/web && npm run typecheck && npm run build` → exit 0 (17 routes).
+  - `docker compose -f followthrough/compose.yaml up --build -d --wait db api worker web && python3 followthrough/scripts/smoke.py` → `PASS` (canonical ID, evidence, retries, tenant isolation, stale 409, undo) and `WEB_STATUS 200` on `/gioi-thieu`; containers stopped afterward with `docker compose -f followthrough/compose.yaml down` (DB volume preserved).
+  - GitHub Actions CI runs `482462...` (Milestone 1) and `482467...` (Milestone 2) → **success** on both `master` and `followthrough`.
+- **Secret audit (`gitleaks v8.24.3`):**
+  - Full git history (67 commits): 3 previously audited non-secret matches (`followthrough-api:pre-...` Docker image tags in `PROJECT_STATE.md` and `stage2_hybrid_rrf` string in `run_benchmark.py:845`); **0** real credentials.
+  - `git archive HEAD` extracted scan: **0 findings** (`no leaks found`).
+- **Runtime / scope note:** Per owner decision, VPS `3.107.40.202` was intentionally left untouched during this open-source release.
+- **Exact next task:** Verify public GitHub CI run on the Milestone 3 commit; optionally run `./followthrough/scripts/oss_setup.sh` on target host to pull Ollama & `faster-whisper` weights for live self-hosted inference.
 
 ## Post-closure product checkpoint: per-person calendar + HR review queue — 2026-12-03 20:10 Asia/Ho_Chi_Minh
 - **Git:** `45e1a40` (`Add per-person calendar export and HR review queue`) pushed to `followthrough`; `master` fast-forwarded `e1416c9..45e1a40` and pushed. `gh pr list --state open` remains **0**.

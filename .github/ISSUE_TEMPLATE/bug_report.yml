@@ -1,0 +1,39 @@
+name: Bug Report
+description: Report a defect in FOLLOWTHROUGH (API, worker, web UI, connectors, or OSS Docker stack)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A concise description of the bug and expected behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Backend API / Worker (followthrough/apps/api)
+        - Web UI (followthrough/apps/web)
+        - Connectors (Slack / Trello / Discord / Telegram / Calendar)
+        - Local OSS Stack (Ollama / faster-whisper ASR / Docker Compose)
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start stack with `make oss-up` or `make dev`
+        2. Send request / open route ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Docker version, LLM provider/model (never paste API keys or private transcripts!).

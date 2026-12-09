@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose an improvement or new open-source integration for FOLLOWTHROUGH
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Which workflow pain point does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the API, UI, or connector behavior you have in mind.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Design alignment
+      options:
+        - label: Preserves canonical task identity, optimistic versioning, and explicit evidence grounding
+        - label: Works safely without fabricating AI outputs when credentials are absent

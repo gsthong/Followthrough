@@ -1,79 +1,89 @@
 # FOLLOWTHROUGH
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
+
 **Từ hội thoại đến thực thi. Một cam kết, một định danh, nhiều nguồn.**
 
-Active product replacing BEFORE. BEFORE remains recoverable on Gitbranch archive/before; its pipeline/tests do not describe this product. Authoritative spec and current observed state in docs/MASTER_SPECIFICATION.md and docs/PROJECT_STATE.md.
+Active open-source product replacing the legacy `BEFORE` prototype (preserved on branch `archive/before`). Authoritative architecture and verified status live in [`docs/MASTER_SPECIFICATION.md`](docs/MASTER_SPECIFICATION.md), [`docs/IMPLEMENTATION_CONTRACT.md`](docs/IMPLEMENTATION_CONTRACT.md), and [`docs/PROJECT_STATE.md`](docs/PROJECT_STATE.md).
 
-## Giám khảo dùng Hub
+---
 
-- Mở sản phẩm: https://followthrough.3-107-40-202.sslip.io/gioi-thieu
-- Tham gia showcase bằng tên riêng: https://followthrough.3-107-40-202.sslip.io/join/2AX3-E8ER . Lưu mã cá nhân để vào lại; không cần API key, tài khoản Slack hay quyền quản trị.
-- Vào Công việc và Inbox AI → Đã duyệt để xem task có nguồn và card đã đồng bộ. Vào Ghi nhận để gửi biên bản mới, xác nhận consent, theo dõi job và duyệt đề xuất theo quyền.
-- Câu thử: `Nguyễn Thanh Hậu: Tôi nhận chuẩn bị bảng đối chiếu kết quả thử nghiệm, hạn ngày 10/12/2026.` Dùng tên thành viên có sẵn và ngày đầy đủ; nội dung mơ hồ phải làm rõ.
-- Trello đang giới hạn tổ chức; nhóm dùng screen share khi giám khảo chưa có quyền. Không gian mới tạo độc lập không tự có kết nối Trello của nhóm. Hub không tự tạo tài khoản Slack.
-- Chỉ dữ liệu hư cấu/được phép trong showcase dùng chung. Không gửi token, mật khẩu hoặc mã cá nhân lên chat. Nếu không đủ quyền duyệt, nhờ người phụ trách trình diễn.
+## What Actually Exists
 
-[Hướng dẫn PDF một trang](submission/FOLLOWTHROUGH_User_Guide_A4.pdf) · [Bản văn bản](submission/HUONG_DAN_GIAM_KHAO.txt) · Liên hệ: gsthong869@gmail.com.
+- **Canonical Backend (`apps/api`):** FastAPI + SQLAlchemy 2 + PostgreSQL 16 with immutable `SourceEvent`, verbatim `Evidence` offsets, `Task` optimistic `version` + `manual_locks`, `TaskEvent` audit trail, compensating `undo`, durable `Job` queue, and transactional `Outbox` sink.
+- **AI Engine & Failover:** Bounded structured extraction (`json_schema` / `json_object`), 80,000-char line-aligned transcript chunking, 4-channel bilingual Vi–En hybrid RRF retrieval (`BM25` + 21 concept clusters + char 3-grams + optional dense embeddings), deterministic anchored Vietnamese date/time resolution (including trailing time phrases like `thứ 5 13h00`), keyless local OSS provider support (Ollama/vLLM/`llama-server`), and optional `LLM_FALLBACK_*` failover.
+- **Vietnamese Workspace Hub (`apps/web`):** Next.js 16 + React 19 UI with same-origin `HttpOnly` cookie proxy (`/api/[...path]`), SSE realtime updates (`/v1/events/stream`), Kanban & Today views, inline task preview, 1-click clarification chips, analytics, risk/follow-up drafts, consented audio/OCR capture, and per-person `.ics` calendar export.
+- **Integrations (`connectors/`):** Slack (signed Events, Socket Mode, Shortcuts, Slash Commands, Block Kit interactive buttons), Trello (canonical marker create/update/reconcile + Done-list completion pull), Google Calendar OAuth, Discord bot, and Telegram bot.
+- **Local CPU ASR (`asr/`):** Isolated `faster-whisper` (`int8`) microservice with strict allowlist (`tiny`/`base`/`small`) and explicit consent enforcement.
 
-## What actually exists
-Vietnamese Next.js hub and FastAPI/SQLAlchemy/PostgreSQL canonical task service. Persistent sources/jobs, proposals, exact quote evidence, task versions/history, manual locks, undo and transactional outbox. Separate durable extraction worker and Trello sink process. Slack signed event/shortcut/command adapter uses same DB/engine, not separate task store. Trello stable canonical-marker mapping/create/update/read/reconcile and configured Done-list pull.
+See [`docs/FEATURE_MATRIX.md`](docs/FEATURE_MATRIX.md) for the exact capability truth table.
 
-**Current live external status (2026-12-03):** public test deployment at `https://followthrough.3-107-40-202.sslip.io/gioi-thieu` is reachable; `/api/ready` reports database and LLM configured. In the showcase workspace Slack and Trello are connected (Trello writes explicitly authorized) and ASR is configured; a live Vietnamese meeting transcript produced a grounded CREATE proposal, and its accepted task synced to Trello. Google Calendar, Discord and Telegram remain setup_required. Manual CRUD works without a model; fixed fictional lifecycle replays remain explicitly **DEMO_FIXTURE**. Known limit: due dates are date-only, so a time-of-day phrase such as `thứ 5 13h00` stays a clarification; the Trello board is org-visible pending owner action. Verified runbook: `docs/DEMO.md`.
+---
 
-## Local run
-Requirements Node>=20.9/npm, uv/Python3.12, Docker for PostgreSQL16. No GPU/training/vectorDB/Redis required.
+## Run Options
+
+### 1. 100% Open-Source Self-Hosted Stack (Ollama + `faster-whisper`, No API Keys)
 
 ```sh
-cd followthrough
+./scripts/oss_setup.sh
+```
+
+Or run step-by-step with `make oss-up` / `make oss-pull`. See [`docs/SELF_HOSTING.md`](docs/SELF_HOSTING.md) for GPU (`compose.oss.gpu.yaml`), model selection, and production TLS hardening.
+
+### 2. Standard Docker Stack (BYO OpenAI-Compatible Endpoint or Manual/Demo Mode)
+
+```sh
+cp .env.example .env
+docker compose build api web
+docker compose up -d --wait
+# Stop services while keeping persistent PostgreSQL volume:
+docker compose down
+```
+
+### 3. Local Source Dev
+
+Requirements: **Node >= 20.9**, **uv / Python 3.12**, **Docker** (for PostgreSQL 16).
+
+```sh
 make install
 make db
 make migrate
 make dev
-# Hub http://127.0.0.1:3100 ; API http://127.0.0.1:8100/docs
+# Hub: http://127.0.0.1:3100 | API Docs: http://127.0.0.1:8100/docs
 ```
 
-`make dev` runs API+durable extraction worker+web and stops all on Ctrl-C; DB persists in dedicated volume. Sink separately `cd apps/api && uv run python -m app.outbox_worker` only performs writes after verified non-demo connection + explicit writeauthorization. Use dockerstack below for all processes.
+---
+
+## Truthful Operating Modes & Privacy
+
+- **Manual & Demo modes:** Manual CRUD/review/undo and isolated synthetic workspaces work with zero external credentials. Fixed fictional lifecycle scenarios are explicitly marked **`DEMO_FIXTURE`**.
+- **Custom AI:** Requires either local Ollama (`compose.oss.yaml`) or operator-configured `LLM_BASE_URL` / `LLM_MODEL` (plus `LLM_API_KEY` for non-local hosts). Unconfigured custom input returns `503 AI_UNAVAILABLE`, never fake AI.
+- **Audio & Screenshot OCR:** Require explicit `consent_to_process`. Captured transcripts/OCR text are returned as editable drafts (`ingested: false`) for user review before task extraction.
+- **No secret logging:** Credentials live only in server environment variables (`followthrough/.env`, ignored by Git) and are never sent to the browser or written to logs.
+
+---
+
+## Verification
 
 ```sh
-docker compose build api web
-docker compose up -d --wait
-# Stop services, KEEP persistent database volume:
-docker compose down
-```
-
-Compose binds PostgreSQL5544/API8100/web3100 to127.0.0.1; defaultdatabasepasswordlocaldev is local-only, not cloudready. No rootvolume deletion. Beforepublic deployment requirestrongsecrets/auth/HTTPS/edgequotas/providerterms and ownerauthorization.
-
-## Workflow to try
-Start isolated synthetic workspace. Manualcreate/edit/complete/undo work without model. Open Ghi nhận, choose controlledscenario, run sourceevents and inspect durablejobprogress. Five-step API-docscenario CREATE→PATCHdate→LINK_EVIDENCE→blockedPATCH→reviewedCOMPLETE maintains oneUUID+fiveevidence/history. Retry same source event no duplicate; versioned stale mutation409; other sessioncannotreadtask. Every fixture is labeled. Edited customtext cannot use sampleprovider.
-
-Transcript import txt/md/vtt/srt is reviewed text, not automatic meeting capture. Audio/mic/ASR/Meetautojoin unavailable until configured authorized implementation; no hiddenrecordings or fake streaming.
-
-## Configuration and privacy
-Copy .env.example to .env onlylocally; set realserver-side DATABASE_URL/APP_SECRET/LLMmodel/provider settings. Never commit dotenv, pastekeys intochat, or useinternalDSHcredentials. APP_SECRET>=32requiredforoperatorrealworkspaceprovisioning. Backendonlycredentials. HTTPOnlysameoriginproxy hidesbearertokenfromnormalbrowserresponses. Publicdemo sessionsisolated and cannotbindglobalSlack/Trellocredentials; realworkspacecreatedthroughprotectedoperatorAPI thenexistingtokenimport.
-
-Unlike oldBEFOREstatelessapp, FOLLOWTHROUGH intentionallypersistsselectedsourceconversation/evidence/taskhistoryinPostgres. Explicitprocessingconsent, workspaceisolation, pause/disconnect and own-demo-reset. DeletionSlacksource marksquotesunavailable and invalidatespendingjobs/proposals; canonicalauditnotblindlydestroyed. DBbackups/vendorretentionseparate, do not promise universalerase. No rawbody/modelresponse/keylogs.
-
-Details: docs/IMPLEMENTATION_CONTRACT.md, docs/INTEGRATIONS.md, docs/THREAT_MODEL.md, docs/FEATURE_MATRIX.md. Liveexternalchecks require authorizedsandboxaccountandactualtokens; emptyconfignotconnected. Slackminimumscope/membership limits documented connectorREADME; no personal account scraping.
-
-## Verify
-
-```sh
+# Backend lint + unit + PostgreSQL tests (stop worker container before concurrency tests)
 cd apps/api
-TEST_DATABASE_URL=postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough uv run pytest -q
 uv run ruff check app tests
-# Run PostgreSQL concurrency tests with extraction worker stopped to avoid global-queue test races.
-cd ../../connectors
-uv run --python 3.12 --group dev pytest -q
+TEST_DATABASE_URL=postgresql+psycopg://followthrough:localdev@127.0.0.1:5544/followthrough uv run pytest -q
+
+# Connectors & Local ASR
+cd ../../connectors && uv run --python 3.12 --group dev pytest -q
+cd ../asr && uv run --frozen --python 3.12 pytest -q && uv run ruff check app.py worker.py preload.py tests
+
+# Frontend typecheck, build & E2E
 cd ../apps/web
 npm run typecheck
 npm run build
-# Running API+extractionworker required; use bounded local demo quota60forbrowser suite.
 npm run test:e2e
-cd ../..
-python3 scripts/smoke.py
 ```
 
-See docs/TEST_REPORT.md for actualcounts/failures, not intendedcommands. Fixtureengine tests do not establish liveAIquality. RealLLMbenchmark notrunwithoutcredentials; no inventedaccuracyorcost. Semanticshortlistlexical+modelrelationnotembeddings; recurring/ambiguouscasesreview. Dateparserboundedexplicitphrases, ambiguousdatekeptunknown. TrelloremoteCASraceandsetupflowlimitsdisclosed. CI and production release are deployed at `a84498d`; merged checkpoint `69a21cf`; later feature checkpoint `45e1a40` adds per-person `.ics` export and an HR review queue but is not deployed; public deployment details in `docs/DEMO.md`.
+---
 
-## Licensing/reuse/AI tools
-Next.js/React/TypeScript(MIT), FastAPI/Pydantic/SQLAlchemy(MIT), psycopg(LGPL3),httpx(BSD3),Uvicorn(BSD3),PostgreSQLlicense,Playwright(Apache2),uv(MIT/Apache2),pytest(MIT),Ruff(MIT). Exactlockfilesinappsandconnectors. NoofficialMoMologo/endorsement, no realcustomerdata. Fixturesauthoredfictional. ProductcodeassistedbyDeepSeekHarness(cx/gpt-6.1-solleadanddelegatedagents), reviewed/testednotassumedcorrect. No externalmodelbundled; operatorchoosescompatibleauthorizedAPI. Ownerhasnotselectedlicensefornewprojectcode; do notpubliclyrelicenseorpushwithoutpermission.
+## Licensing
+
+FOLLOWTHROUGH is open-source software licensed under the **[MIT License](../LICENSE)**. See [`../THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for third-party attributions and dependency licenses.

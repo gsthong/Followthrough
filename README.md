@@ -1,60 +1,110 @@
 # FOLLOWTHROUGH
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/gsthong/momebeo/actions/workflows/ci.yml/badge.svg)](https://github.com/gsthong/momebeo/actions/workflows/ci.yml)
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB.svg)](followthrough/apps/api/pyproject.toml)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg)](followthrough/apps/web/package.json)
+
 **Từ hội thoại đến thực thi. Một cam kết, một định danh, nhiều nguồn.**
+*(From conversation to execution. One canonical commitment, one identity, across every source.)*
 
-Active product is **FOLLOWTHROUGH**, not the old BEFORE anti-fraud pipeline. Detailed setup, architecture, actual capabilities and limitations: [FOLLOWTHROUGH README](followthrough/README.md). Current evidence: [PROJECT_STATE](followthrough/docs/PROJECT_STATE.md), [TEST_REPORT](followthrough/docs/TEST_REPORT.md), [integration runbook](followthrough/docs/INTEGRATIONS.md).
+FOLLOWTHROUGH is an **open-source, MIT-licensed, Vietnamese-first** AI commitment & execution workspace. It turns naturally occurring meetings, chats, voice recordings, and screenshots into **evidence-grounded canonical tasks, decisions, and dependencies**—preventing duplicate tickets while keeping humans in control via optimistic versioning, manual field locks, and auditable history.
 
-## Dành cho giám khảo: mở Hub và thử ngay
+> **Why FOLLOWTHROUGH?** Unlike stateless meeting summarizers that spawn duplicate tasks every time a deadline shifts in Slack or chat, FOLLOWTHROUGH pairs **4-channel bilingual Vi–En hybrid retrieval (RRF)** with a **deterministic policy & versioned mutation engine**, achieving **88.89% duplicate avoidance** (vs. 47.22% for a stateless LLM on the same model) and **100% zero-hallucination/adversarial guard pass rate** on our 120-event Vietnamese multi-turn benchmark ([benchmark report](followthrough/evaluation/benchmark/REPORT.md)).
 
-Sản phẩm: https://followthrough.3-107-40-202.sslip.io/gioi-thieu
+---
 
-Vào không gian trình diễn: https://followthrough.3-107-40-202.sslip.io/join/2AX3-E8ER
+## Core Capabilities
 
-1. Nhập tên riêng để tham gia với quyền thành viên; lưu mã cá nhân để vào lại. Không cần API key, mật khẩu hay tài khoản Slack. Không chia sẻ mã cá nhân.
-2. Vào **Công việc**, mở “Gửi bản tổng kết demo cho ban giám khảo”, xem owner, hạn, bằng chứng, lịch sử và trạng thái Trello. Vào **Inbox AI → Đã duyệt** để đối chiếu đề xuất đã xác nhận.
-3. Vào **Ghi nhận**, dán biên bản ngắn với người đã tồn tại và ngày đầy đủ, tick đồng ý xử lý, gửi một lần rồi theo dõi job. Ví dụ: `Nguyễn Thanh Hậu: Tôi nhận chuẩn bị bảng đối chiếu kết quả thử nghiệm, hạn ngày 10/12/2026.`
-4. Trong **Inbox AI**, kiểm tra câu nguồn và dữ liệu trước khi duyệt. Nếu không đủ quyền, nhờ người phụ trách trình diễn duyệt. Chờ task báo đã đồng bộ rồi đối chiếu card Trello; queued không phải synced.
-5. Xem **Luồng công việc / Nhân sự** để theo dõi tổng hợp. Đây là dữ kiện công việc, không tự chấm năng lực nhân viên.
+- **One Canonical Task Across Sources:** A commitment created in a meeting keeps its UUID and `TaskEvent` audit trail when revised in chat, referenced elsewhere (`LINK_EVIDENCE`), blocked by a dependency, or synced to Trello/Calendar.
+- **Exact Evidence Grounding & Manual Locks:** Every AI proposal links verbatim quotes and character offsets `[char_start:char_end]` back to the immutable `SourceEvent`. Manual human edits lock fields against silent AI overwrites; `undo` is a compensating transaction.
+- **100% Open-Source Self-Hostable AI Stack:** Run completely offline with **zero paid API keys** using `compose.oss.yaml` (**Ollama** `qwen2.5:7b` + `nomic-embed-text` + local CPU **`faster-whisper`** ASR), or point to any OpenAI-compatible endpoint with optional `LLM_FALLBACK_*` failover.
+- **Vietnamese-First Workspace Hub (Next.js 16):** *Hôm nay* (Today brief + analytics + execution risk/follow-up drafts), *Inbox AI* (1-click owner/date clarification chips), *Công việc* (Kanban + inline quick preview), *Luồng công việc / Nhân sự* (DAG + read-only HR review queue), *Cuộc họp*, *Quyết định*, *Ghi nhận* (text, transcript `txt/md/vtt/srt`, consented audio ASR & screenshot OCR), and per-person `.ics` calendar export.
+- **Opt-In Connectors:** Shared canonical adapters for **Slack** (Events, Socket Mode, Shortcuts, Slash Commands, Block Kit approvals), **Trello** (idempotent outbox + Done-list completion pull), **Google Calendar** (OAuth), **Discord**, and **Telegram**.
 
-Hub và Slack là hai danh tính riêng. Giám khảo thử Hub không cần join Slack; Slack trực tiếp cần lời mời và tài khoản riêng. Board Trello đang giới hạn tổ chức: dùng screen share nếu chưa được cấp quyền. Không nhập dữ liệu nhạy cảm vào showcase dùng chung.
+---
 
-Nếu mã mời không còn hợp lệ: liên hệ nhóm hoặc tạo không gian mới từ trang chủ; không gian mới không tự được gắn Trello của nhóm. Liên hệ: gsthong869@gmail.com.
+## Quick Start
 
-Hướng dẫn một trang: [PDF](followthrough/submission/FOLLOWTHROUGH_User_Guide_A4.pdf) · [Văn bản](followthrough/submission/HUONG_DAN_GIAM_KHAO.txt) · [Runbook và giới hạn](followthrough/docs/DEMO.md).
+### Option A: 100% Open-Source Local Self-Host (Zero API Keys)
 
-## Run current product
+Runs PostgreSQL 16 + Ollama (LLM & Embeddings) + `faster-whisper` (local CPU ASR) + FastAPI API/Workers + Next.js Hub:
+
+```sh
+make oss-pull
+```
+
+For NVIDIA GPU acceleration: `USE_GPU=1 ./followthrough/scripts/oss_setup.sh`.
+See the full [Self-Hosting Guide](followthrough/docs/SELF_HOSTING.md) for model sizing, HTTPS/Caddy, and backup steps.
+
+### Option B: Docker Compose (With Your OpenAI-Compatible Endpoint or Demo Mode)
 
 ```sh
 cd followthrough
-docker compose build api web
-docker compose up -d --wait
+cp .env.example .env   # optional: configure LLM_BASE_URL / LLM_MODEL / LLM_API_KEY
+docker compose up -d --build --wait
 ```
 
-Local hub: **http://127.0.0.1:3100**. API/OpenAPI: **http://127.0.0.1:8100/docs**. PostgreSQL, API, durable extraction worker, Trello sink and web share one canonical database/pipeline.
-
-Public test deployment: **https://followthrough.3-107-40-202.sslip.io/gioi-thieu** (release `a84498d`, verified 2026-12-03; later feature checkpoint `45e1a40` is merged but not deployed). Five-minute judge flow and exact verified IDs: [DEMO](followthrough/docs/DEMO.md).
-
-Root commands now target FOLLOWTHROUGH:
+### Option C: Local Dev Without Containerized App/Web
 
 ```sh
 make install
 make db
 make migrate
 make dev
-make test
-make smoke
-make benchmark
-make package
 ```
 
-## Truthful operating modes
-- Manual task CRUD/review/undo and isolated sample workspace work without external accounts.
-- Exact fictional lifecycle scenarios are **DEMO_FIXTURE**, not live AI.
-- Custom conversation AI needs owner-configured LLM_BASE_URL/LLM_MODEL/LLM_API_KEY; missing configuration is reported, never replaced with fake success.
-- Slack signed events/shortcuts and Trello adapters share the canonical service. Tests with fake HTTP are not proof of installed/live Slack/Trello. Owner credentials, consent and operator resource grant required for external actions.
-- Audio ASR, live meeting capture and public cloud availability are not claimed without actual configuration/verification.
+- **Web Workspace:** `http://127.0.0.1:3100`
+- **API & OpenAPI Docs:** `http://127.0.0.1:8100/docs`
+- **Readiness Check:** `http://127.0.0.1:8100/ready`
 
-## Recovery and repository layout
-New code: `followthrough/apps/api`, `followthrough/apps/web`, `followthrough/connectors`. Authoritative supplied spec: `followthrough/docs/MASTER_SPECIFICATION.md`. BEFORE recoverable at Git branch **archive/before**, commit **c684bd5**. Legacy root backend/frontend/data/evaluation/submission remain historical only and are not used by current commands or included in FOLLOWTHROUGH source release. No force reset or deletion of previous history.
+Manual CRUD, isolated synthetic demo workspaces, and `DEMO_FIXTURE` scenarios work even without an LLM configured. Custom AI extraction requires either local Ollama (`compose.oss.yaml`) or a configured OpenAI-compatible endpoint.
 
-Current private remote exists; rebuilding locally does not imply newly authorized public publication or cloud deployment. Secrets/recordings/private user data must never be committed. See active product README for dependency licenses, DeepSeek Harness coding assistance and external model/provider disclosure.
+---
+
+## Architecture
+
+```text
+Inputs (Web / Transcript / Audio ASR / Vision OCR / Slack / Discord / Telegram)
+   │
+   ▼
+Immutable SourceEvent + Explicit Consent ──► Durable PostgreSQL Job Queue
+                                                     │
+                                                     ▼
+   Hybrid Vi–En Retrieval (BM25 + Concepts + 3-grams + Dense Embeddings)
+                                                     │
+                                                     ▼
+   Structured LLM Extraction (Primary + Optional Fallback) ──► Deterministic Policy & Date/Owner Validator
+                                                                      │
+                                  ┌───────────────────────────────────┴───────────────────────────────────┐
+                                  ▼                                                                       ▼
+                       Human Review Inbox (HITL)                                             Canonical Task Transaction
+                                                                                           (Task + Evidence + TaskEvent + Outbox)
+                                                                                                          │
+                                                                                                          ▼
+                                                                                           Trello / Google Calendar Sync Workers
+```
+
+Repository layout (active product is under `followthrough/`; `archive/before` holds legacy `BEFORE` history):
+- `followthrough/apps/api/` — FastAPI, SQLAlchemy 2, PostgreSQL migrations, AI engine, worker & outbox sink
+- `followthrough/apps/web/` — Next.js 16 / React 19 TypeScript workspace & same-origin `HttpOnly` proxy
+- `followthrough/connectors/` — Pure Python adapters (`slack`, `trello`, `google_calendar`, `discord`, `telegram`)
+- `followthrough/asr/` — Bounded CPU `faster-whisper` transcription microservice
+- `followthrough/evaluation/` — 120-event Vietnamese multi-turn benchmark & reproducible evaluation scripts
+- `followthrough/docs/` — [Implementation Contract](followthrough/docs/IMPLEMENTATION_CONTRACT.md), [Self-Hosting](followthrough/docs/SELF_HOSTING.md), [Feature Matrix](followthrough/docs/FEATURE_MATRIX.md), [Threat Model](followthrough/docs/THREAT_MODEL.md), [Project State](followthrough/docs/PROJECT_STATE.md)
+
+---
+
+## Contributing, Security & License
+
+- **License:** [MIT](LICENSE) — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party attributions.
+- **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security:** Please report vulnerabilities privately per [SECURITY.md](SECURITY.md).
+
+<details>
+<summary>MoMo Tech Contest 2026 Judge Quick Reference (archived submission links)</summary>
+
+- Public intro page: `https://followthrough.3-107-40-202.sslip.io/gioi-thieu` (deployment runbook: [DEMO.md](followthrough/docs/DEMO.md))
+- One-page judge guide: [FOLLOWTHROUGH_User_Guide_A4.pdf](followthrough/submission/FOLLOWTHROUGH_User_Guide_A4.pdf) · [HUONG_DAN_GIAM_KHAO.txt](followthrough/submission/HUONG_DAN_GIAM_KHAO.txt)
+
+</details>

@@ -31,7 +31,25 @@ def main():
         source = ROOT / rel
         if rel.is_absolute() or ".." in rel.parts or any(part in FORBIDDEN for part in rel.parts):
             raise SystemExit(f"Forbidden release path: {name}")
-        if not (name.startswith("followthrough/") or name in {"README.md", "AGENTS.md", "Makefile", ".gitignore", ".gitattributes", ".dockerignore", ".github/workflows/ci.yml"}):
+        if not (
+            name.startswith("followthrough/")
+            or name.startswith(".github/")
+            or name
+            in {
+                "README.md",
+                "AGENTS.md",
+                "LICENSE",
+                "CONTRIBUTING.md",
+                "CODE_OF_CONDUCT.md",
+                "SECURITY.md",
+                "CHANGELOG.md",
+                "THIRD_PARTY_NOTICES.md",
+                "Makefile",
+                ".gitignore",
+                ".gitattributes",
+                ".dockerignore",
+            }
+        ):
             raise SystemExit(f"Legacy/unreviewed release scope: {name}")
         if source.is_symlink() or not source.is_file() or ROOT not in source.resolve().parents:
             raise SystemExit(f"Unsafe source: {name}")
