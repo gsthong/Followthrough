@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "ruff>=0.17,<1"]
+dev = ["pytest>=9.2.0,<10", "ruff>=0.17,<1"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
