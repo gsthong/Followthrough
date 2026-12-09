@@ -5,7 +5,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["fastapi>=0.165,<1", "uvicorn>=0.54,<1", "python-multipart>=0.0.34,<1", "faster-whisper>=1.2,<2", "av>=11,<17"]
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "httpx>=0.28,<1", "ruff>=0.17,<1"]
+dev = ["pytest>=9,<10", "httpx>=0.28,<1", "ruff>=0.17.6,<1"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
