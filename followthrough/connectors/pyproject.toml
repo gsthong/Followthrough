@@ -12,7 +12,7 @@ dependencies = ["fastapi>=0.115,<1", "httpx>=0.28,<1"]
 packages = ["followthrough_connectors"]
 
 [dependency-groups]
-dev = ["pytest>=8,<10"]
+dev = ["pytest>=9.2.0,<10"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
