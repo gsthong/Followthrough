@@ -11,7 +11,7 @@ dependencies = [
     "httpx>=0.28,<1",
     "followthrough-connectors",
     "python-multipart>=0.0.34,<1",
-    "slack-sdk>=3.39,<4",
+    "slack-sdk>=3.49.0,<4",
     "discord-py>=2.6,<3",
 ]
 
