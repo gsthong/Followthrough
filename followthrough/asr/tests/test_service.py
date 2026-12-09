@@ -77,3 +77,11 @@ def test_worker_tempfile_cleanup_on_failure(monkeypatch):
     with pytest.raises(OSError):
         asyncio.run(app.run_worker(b"synthetic", None))
     assert paths and all(not path.exists() for path in paths)
+
+
+def test_preload_rejects_disallowed_model(tmp_path):
+    import preload
+
+    with pytest.raises(ValueError, match="Unsupported ASR model"):
+        preload.preload_model("large-v3", cache_dir=tmp_path)
+    assert preload.main(["arbitrary/repo-id"]) == 2

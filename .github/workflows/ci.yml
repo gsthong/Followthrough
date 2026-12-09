@@ -36,6 +36,15 @@ jobs:
       - run: uv run python ../../scripts/evaluate.py
       - run: uv run --with pip-audit pip-audit --path .venv/lib/python3.12/site-packages --progress-spinner off
       - run: uv run --directory ../../connectors --group dev pytest -q
+      - run: uv run --directory ../../asr --frozen --python 3.12 pytest -q
+      - run: uv run --directory ../../asr ruff check app.py worker.py preload.py tests
+  compose-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f followthrough/compose.yaml config --quiet
+      - run: docker compose -f followthrough/compose.yaml -f followthrough/compose.oss.yaml config --quiet
+      - run: docker compose -f followthrough/compose.yaml -f followthrough/compose.oss.yaml -f followthrough/compose.oss.gpu.yaml config --quiet
   web:
     runs-on: ubuntu-latest
     defaults:

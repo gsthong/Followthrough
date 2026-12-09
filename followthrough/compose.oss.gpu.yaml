@@ -1,0 +1,12 @@
+# Optional NVIDIA GPU override for the self-hosted Ollama container.
+# Usage:
+#   docker compose -f compose.yaml -f compose.oss.yaml -f compose.oss.gpu.yaml up -d --build
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

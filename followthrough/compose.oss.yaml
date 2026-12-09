@@ -1,0 +1,75 @@
+# 100% Open-Source self-hosted AI override (Ollama LLM/Embeddings + faster-whisper local CPU ASR).
+# Usage:
+#   docker compose -f compose.yaml -f compose.oss.yaml up -d --build
+#   ./scripts/oss_setup.sh
+services:
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - followthrough_ollama:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  asr:
+    build:
+      context: ./asr
+      dockerfile: Dockerfile
+    environment:
+      LOCAL_ASR_API_KEY: ${LOCAL_ASR_API_KEY:-followthrough-local-asr-only}
+      LOCAL_ASR_MODEL: ${LOCAL_ASR_MODEL:-tiny}
+      LOCAL_ASR_CACHE: /cache
+    volumes:
+      - followthrough_asr_cache:/cache
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8200/health', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  api:
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_OUTPUT_MODE: ${LLM_OUTPUT_MODE:-json_object}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://ollama:11434/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+      ASR_BASE_URL: ${ASR_BASE_URL:-http://asr:8200/v1}
+      ASR_MODEL: ${LOCAL_ASR_MODEL:-tiny}
+      ASR_API_KEY: ${LOCAL_ASR_API_KEY:-followthrough-local-asr-only}
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_started
+      asr:
+        condition: service_healthy
+
+  worker:
+    environment:
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:7b}
+      LLM_OUTPUT_MODE: ${LLM_OUTPUT_MODE:-json_object}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://ollama:11434/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-nomic-embed-text}
+
+volumes:
+  followthrough_ollama:
+  followthrough_asr_cache:
