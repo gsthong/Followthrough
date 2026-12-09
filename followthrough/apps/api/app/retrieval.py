@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 import httpx
 from sqlalchemy import select
 
-from app.config import settings
+from app.config import auth_headers, settings
 from app.db import Evidence, Person, SourceEvent, Task, TaskEvidence
 
 # Common Vietnamese and English function/filler words excluded from lexical overlap scoring.
@@ -525,7 +525,7 @@ def embed_text(text: str, *, transport=None) -> list[float] | None:
         with httpx.Client(follow_redirects=False, trust_env=False, transport=transport) as client:
             resp = client.post(
                 f"{base}/embeddings",
-                headers={"Authorization": f"Bearer {key}"},
+                headers=auth_headers(key),
                 json={"model": settings.embedding_model, "input": text[:4000]},
                 timeout=settings.embedding_timeout_seconds,
             )

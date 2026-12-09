@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 
 from app.auth import current
-from app.config import settings
+from app.config import auth_headers, settings
 from app.db import (
     Decision,
     Evidence,
@@ -254,10 +254,8 @@ def _parse_model_answer(raw: str, context: dict) -> ModelAnswer:
     raise ValueError("AI_RESPONSE_INVALID")
 
 
-def model_answer(question, context, *, transport=None):
-    if not settings.llm_configured:
-        raise HTTPException(503, "AI_UNAVAILABLE")
-    parsed = urlsplit(settings.llm_base_url)
+def _validate_assistant_url(base_url: str) -> str:
+    parsed = urlsplit(base_url)
     if (
         parsed.scheme not in {"http", "https"}
         or not parsed.netloc
@@ -267,11 +265,23 @@ def model_answer(question, context, *, transport=None):
         or parsed.fragment
     ):
         raise HTTPException(503, "AI_CONFIGURATION_INVALID")
-    mode = settings.llm_output_mode
-    if mode not in {"json_schema", "json_object"}:
-        mode = "json_schema"
-    payload = {
-        "model": settings.llm_model,
+    return base_url.rstrip("/")
+
+
+def _invoke_assistant_provider(
+    base_url: str,
+    api_key: str,
+    model: str,
+    output_mode: str,
+    question: str,
+    context: dict,
+    deadline: float,
+    transport,
+) -> ModelAnswer:
+    endpoint = _validate_assistant_url(base_url) + "/chat/completions"
+    mode = output_mode if output_mode in {"json_schema", "json_object"} else "json_schema"
+    payload: dict = {
+        "model": model,
         "temperature": 0,
         "max_tokens": 1800,
         "messages": [
@@ -295,7 +305,7 @@ def model_answer(question, context, *, transport=None):
             "strict": True,
             "schema": ModelAnswer.model_json_schema(),
         }
-    deadline = time.monotonic() + min(75, settings.llm_timeout_seconds)
+    headers = auth_headers(api_key)
     try:
         with httpx.Client(trust_env=False, follow_redirects=False, transport=transport) as client:
             for attempt in range(2):
@@ -304,8 +314,8 @@ def model_answer(question, context, *, transport=None):
                     raise HTTPException(504, "AI_TIMEOUT")
                 with client.stream(
                     "POST",
-                    settings.llm_base_url.rstrip("/") + "/chat/completions",
-                    headers={"Authorization": "Bearer " + settings.llm_api_key.get_secret_value()},
+                    endpoint,
+                    headers=headers,
                     json=payload,
                     timeout=remaining,
                 ) as response:
@@ -339,6 +349,41 @@ def model_answer(question, context, *, transport=None):
     except httpx.HTTPError:
         raise HTTPException(503, "AI_RESPONSE_INVALID") from None
     raise HTTPException(503, "AI_RESPONSE_INVALID")
+
+
+def model_answer(question, context, *, transport=None):
+    if not settings.llm_configured:
+        raise HTTPException(503, "AI_UNAVAILABLE")
+    deadline = time.monotonic() + min(75, settings.llm_timeout_seconds)
+    try:
+        return _invoke_assistant_provider(
+            settings.llm_base_url,
+            settings.llm_api_key.get_secret_value(),
+            settings.llm_model,
+            settings.llm_output_mode,
+            question,
+            context,
+            deadline,
+            transport,
+        )
+    except HTTPException as exc:
+        if (
+            exc.status_code in {503, 504}
+            and exc.detail in {"AI_TIMEOUT", "AI_RESPONSE_INVALID"}
+            and settings.llm_fallback_configured
+            and (deadline - time.monotonic()) > 1.0
+        ):
+            return _invoke_assistant_provider(
+                settings.llm_fallback_base_url,
+                settings.llm_fallback_api_key.get_secret_value(),
+                settings.llm_fallback_model,
+                settings.llm_fallback_output_mode,
+                question,
+                context,
+                deadline,
+                transport,
+            )
+        raise
 
 
 _EMPTY_ANSWER_MARKERS = (

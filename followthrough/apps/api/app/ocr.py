@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from app.auth import current
-from app.config import settings
+from app.config import auth_headers, settings
 from app.db import Project, get_db
 from app.workflow import scoped
 
@@ -84,7 +84,7 @@ def extract_text_from_image(raw: bytes, mime: str, *, transport=None) -> str:
             with client.stream(
                 "POST",
                 settings.llm_base_url.rstrip("/") + "/chat/completions",
-                headers={"Authorization": "Bearer " + settings.llm_api_key.get_secret_value()},
+                headers=auth_headers(settings.llm_api_key.get_secret_value()),
                 json=payload,
                 timeout=min(35.0, float(settings.llm_timeout_seconds)),
             ) as resp:

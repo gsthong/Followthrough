@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.chunking import merge_chunk_extractions, split_transcript_chunks
-from app.config import settings
+from app.config import auth_headers, settings
 from app.schemas import Extraction
 
 PROMPT = Path(__file__).with_name("prompt.txt").read_text(encoding="utf-8")
@@ -75,13 +75,25 @@ _TIME_PREFIX_RE = re.compile(
     re.IGNORECASE,
 )
 
+_TIME_SUFFIX_RE = re.compile(
+    r"\s+(?:(?:vào|lúc|trước|đến|chậm nhất)\s+)?"
+    r"\d{1,2}(?::\d{2}|h\d{0,2}|g\d{0,2})"
+    r"(?:\s*(?:am|pm|sáng|trưa|chiều|tối))?$",
+    re.IGNORECASE,
+)
+
+
+def _strip_time_edges(normalized: str) -> str:
+    stripped = _TIME_PREFIX_RE.sub("", normalized).strip()
+    return _TIME_SUFFIX_RE.sub("", stripped).strip()
+
 
 def resolve_date(raw, occurred_at, timezone):
     if not raw:
         return None, []
     anchor = _anchor_date(occurred_at, timezone)
     normalized = re.sub(r"\s+", " ", raw.strip().casefold())
-    stripped_time = _TIME_PREFIX_RE.sub("", normalized).strip()
+    stripped_time = _strip_time_edges(normalized)
     cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", stripped_time)
     if cleaned in {"mai", "ngày mai", "tomorrow"}:
         return (anchor + timedelta(days=1)).isoformat(), []
@@ -162,7 +174,8 @@ def suggest_date_options(raw, occurred_at, timezone) -> list[dict[str, str]]:
         return []
     anchor = _anchor_date(occurred_at, timezone)
     normalized = re.sub(r"\s+", " ", raw.strip().casefold())
-    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", normalized)
+    stripped_time = _strip_time_edges(normalized)
+    cleaned = re.sub(r"^(?:trước|ngày|hạn|vào|đến|chậm nhất)\s+", "", stripped_time)
     week_monday = anchor - timedelta(days=anchor.weekday())
     next_monday = week_monday + timedelta(days=7)
 
@@ -207,6 +220,107 @@ def suggest_date_options(raw, occurred_at, timezone) -> list[dict[str, str]]:
         opts.append(_format_option(last_day, "Ngày cuối tháng — "))
         return opts
     return []
+
+
+def _validate_provider_url(url: str) -> str:
+    parsed = urlsplit(url)
+    if (
+        parsed.scheme not in {"https", "http"}
+        or not parsed.netloc
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError("INVALID_PROVIDER_CONFIG")
+    return url.rstrip("/")
+
+
+def _build_extraction_payload(model: str, output_mode: str, base_messages: list[dict]) -> dict:
+    schema = Extraction.model_json_schema()
+    messages = [dict(msg) for msg in base_messages]
+    payload: dict = {
+        "model": model,
+        "temperature": 0,
+        "max_tokens": 3000,
+        "messages": messages,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "commitment_extraction",
+                "strict": True,
+                "schema": schema,
+            },
+        },
+    }
+    if output_mode == "json_object":
+        payload["response_format"] = {"type": "json_object"}
+        messages[0]["content"] += " Required JSON schema: " + json.dumps(schema)
+    return payload
+
+
+def _invoke_extraction_provider(
+    base_url: str,
+    api_key: str,
+    model: str,
+    output_mode: str,
+    base_messages: list[dict],
+    effective_deadline: float,
+    transport,
+) -> Extraction:
+    endpoint = _validate_provider_url(base_url) + "/chat/completions"
+    payload = _build_extraction_payload(model, output_mode, base_messages)
+    headers = auth_headers(api_key)
+    client, should_close = _http_client(transport)
+    try:
+        for attempt in range(2):
+            remaining = effective_deadline - time.monotonic()
+            if remaining <= 0:
+                raise ValueError("AI_TIMEOUT")
+            try:
+                with client.stream(
+                    "POST",
+                    endpoint,
+                    headers=headers,
+                    json=payload,
+                    timeout=remaining,
+                ) as response:
+                    if response.status_code in {400, 422} and attempt == 0:
+                        payload["response_format"] = {"type": "json_object"}
+                        payload["messages"][0]["content"] += " JSON schema: " + json.dumps(
+                            Extraction.model_json_schema()
+                        )
+                        continue
+                    response.raise_for_status()
+                    body = bytearray()
+                    for chunk in response.iter_bytes():
+                        body.extend(chunk)
+                        if len(body) > 128 * 1024 or time.monotonic() > effective_deadline:
+                            raise ValueError("AI_OUTPUT_LIMIT")
+                content = json.loads(body)["choices"][0]["message"]["content"]
+                extraction = Extraction.model_validate_json(content)
+                for item in extraction.items:
+                    # Providers often serialize optional fields as null. Null is not an explicit patch.
+                    values = item.patch.model_dump(exclude_none=True, exclude_unset=True)
+                    item.patch = type(item.patch).model_validate(values)
+                return extraction
+            except httpx.TimeoutException:
+                raise ValueError("AI_TIMEOUT") from None
+            except httpx.HTTPError:
+                raise ValueError("AI_PROVIDER_UNAVAILABLE") from None
+            except (ValueError, KeyError, IndexError):
+                if attempt:
+                    raise ValueError("AI_INVALID_OUTPUT") from None
+                payload["messages"].append(
+                    {
+                        "role": "user",
+                        "content": "Previous output failed schema validation. Return a fresh valid JSON object only; do not add fields.",
+                    }
+                )
+    finally:
+        if should_close:
+            client.close()
+    raise ValueError("AI_INVALID_OUTPUT")
 
 
 def _extract_single_chunk(source, people, tasks, *, transport=None, memory=None, deadline=None):
@@ -256,100 +370,49 @@ def _extract_single_chunk(source, people, tasks, *, transport=None, memory=None,
             section[key].pop(0 if key in {"task_history", "sources"} else -1)
     if len(json.dumps(context, ensure_ascii=False, default=str).encode()) > budget:
         raise ValueError("AI_CONTEXT_LIMIT")
-    payload = {
-        "model": settings.llm_model,
-        "temperature": 0,
-        "max_tokens": 3000,
-        "messages": [
-            {"role": "system", "content": PROMPT},
-            {
-                "role": "user",
-                "content": json.dumps({"untrusted_workspace_context": context}, ensure_ascii=False),
-            },
-        ],
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "commitment_extraction",
-                "strict": True,
-                "schema": Extraction.model_json_schema(),
-            },
-        },
-    }
-    if settings.llm_output_mode == "json_object":
-        payload["response_format"] = {"type": "json_object"}
-        payload["messages"][0]["content"] += " Required JSON schema: " + json.dumps(
-            Extraction.model_json_schema()
-        )
 
+    base_messages = [
+        {"role": "system", "content": PROMPT},
+        {
+            "role": "user",
+            "content": json.dumps({"untrusted_workspace_context": context}, ensure_ascii=False),
+        },
+    ]
     effective_deadline = (
         deadline if deadline is not None else (time.monotonic() + settings.llm_timeout_seconds)
     )
-    client, should_close = _http_client(transport)
     try:
-        for attempt in range(2):
-            remaining = effective_deadline - time.monotonic()
-            if remaining <= 0:
-                raise ValueError("AI_TIMEOUT")
-            try:
-                with client.stream(
-                    "POST",
-                    settings.llm_base_url.rstrip("/") + "/chat/completions",
-                    headers={"Authorization": "Bearer " + settings.llm_api_key.get_secret_value()},
-                    json=payload,
-                    timeout=remaining,
-                ) as response:
-                    if response.status_code in {400, 422} and attempt == 0:
-                        payload["response_format"] = {"type": "json_object"}
-                        payload["messages"][0]["content"] += " JSON schema: " + json.dumps(
-                            Extraction.model_json_schema()
-                        )
-                        continue
-                    response.raise_for_status()
-                    body = bytearray()
-                    for chunk in response.iter_bytes():
-                        body.extend(chunk)
-                        if len(body) > 128 * 1024 or time.monotonic() > effective_deadline:
-                            raise ValueError("AI_OUTPUT_LIMIT")
-                content = json.loads(body)["choices"][0]["message"]["content"]
-                extraction = Extraction.model_validate_json(content)
-                for item in extraction.items:
-                    # Providers often serialize optional fields as null. Null is not an explicit patch.
-                    values = item.patch.model_dump(exclude_none=True, exclude_unset=True)
-                    item.patch = type(item.patch).model_validate(values)
-                return extraction
-            except httpx.TimeoutException:
-                raise ValueError("AI_TIMEOUT") from None
-            except httpx.HTTPError:
-                raise ValueError("AI_PROVIDER_UNAVAILABLE") from None
-            except (ValueError, KeyError, IndexError):
-                if attempt:
-                    raise ValueError("AI_INVALID_OUTPUT") from None
-                payload["messages"].append(
-                    {
-                        "role": "user",
-                        "content": "Previous output failed schema validation. Return a fresh valid JSON object only; do not add fields.",
-                    }
-                )
-    finally:
-        if should_close:
-            client.close()
-    raise ValueError("AI_INVALID_OUTPUT")
+        return _invoke_extraction_provider(
+            settings.llm_base_url,
+            settings.llm_api_key.get_secret_value(),
+            settings.llm_model,
+            settings.llm_output_mode,
+            base_messages,
+            effective_deadline,
+            transport,
+        )
+    except ValueError as exc:
+        if (
+            str(exc) in {"AI_TIMEOUT", "AI_PROVIDER_UNAVAILABLE"}
+            and settings.llm_fallback_configured
+            and (effective_deadline - time.monotonic()) > 1.0
+        ):
+            return _invoke_extraction_provider(
+                settings.llm_fallback_base_url,
+                settings.llm_fallback_api_key.get_secret_value(),
+                settings.llm_fallback_model,
+                settings.llm_fallback_output_mode,
+                base_messages,
+                effective_deadline,
+                transport,
+            )
+        raise
 
 
 def extract_live(source, people, tasks, transport=None, memory=None):
     if not settings.llm_configured:
         raise ValueError("AI_UNAVAILABLE")
-    parsed = urlsplit(settings.llm_base_url)
-    if (
-        parsed.scheme not in {"https", "http"}
-        or not parsed.netloc
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
-        raise ValueError("INVALID_PROVIDER_CONFIG")
+    _validate_provider_url(settings.llm_base_url)
     if is_trivial_chitchat(source.text):
         return Extraction(items=[], decisions=[], ignored=1)
 
