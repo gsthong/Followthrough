@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "followthrough-connectors"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115,<1", "httpx>=0.28,<1"]
+dependencies = ["fastapi>=0.115,<1", "httpx>=0.29.0,<1"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["followthrough_connectors"]
